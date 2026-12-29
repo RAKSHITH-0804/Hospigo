@@ -2,6 +2,14 @@
 
 ## CURRENT STATE
 
+### UI fidelity pass (29 Dec 2026)
+
+On `ui/7-fidelity` (on top of `ui/6-regression`), committed, **not pushed**. 344 of 378 screens compared with the reference and done; the rest are listed with reasons in `docs/overnight/ui-fidelity-report.md` (untracked). Ledger: `docs/ui-implementation/FIDELITY_LEDGER.csv`.
+
+**Next:** Rakshith's [hand test](guides/manual-test-ui-redesign.md), then one PR into `develop` (text: `docs/overnight/pr-ui-7-fidelity.md`).
+
+**Open:** the scan receipt's "No refund" line overprints "Total" (same on develop); no single clean full browser run after the last fixes; screens not seen (see the report).
+
 ### UI redesign (27 Dec 2026)
 
 On `ui/0-fixes` to `ui/6-regression` (stacked, committed, **not pushed**). Design rules: `docs/design-system/`, and the new section in `CLAUDE.md`. Report: `docs/overnight/ui-morning-report.md` (untracked); decisions: [decisions-ui-redesign.md](decisions/decisions-ui-redesign.md); screen ledger: `docs/ui-implementation/COVERAGE_LEDGER.csv`.

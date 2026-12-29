@@ -15,3 +15,10 @@ Taken during the unattended run. Each can be changed; the reason is given.
 | Procedure code not made editable                                             | Needs an API change, which the run did not allow              |
 | No permission changed for Admin against Super Admin                          | Real permission gates only; the differences are in the report |
 | The progress rail and queue panel of the reference were not added            | The app has no such data blocks                               |
+
+## Fidelity pass (29 Dec 2026)
+
+- The HQ home heading is "Hospitals" and branches are a table by default, as the reference.
+- Required marks on IPD money dialogs are display only.
+- The pen pad stays white in dark mode; print templates and paper sizes are unchanged.
+- The full list is in the fidelity report.

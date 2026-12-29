@@ -1,0 +1,379 @@
+id,tier,reference_seen,status,evidence
+IPD-001,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-002,A,yes,done,sheets ipd 1366+390 light+dark
+IPD-003,A,yes,done,sheets ipd 1366+390 light+dark
+IPD-004,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-005,A,yes,done,sheets ipd 1366+390 light+dark
+IPD-006,A,yes,done,sheets ipd 1366+390 light+dark
+IPD-007,B,no,blocked,no capture of recovery view
+IPD-009,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-010,A,yes,done,sheets ipd 1366+390 light+dark
+IPD-011,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-012,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-013,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-014,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-015,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-016,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-017,A,yes,done,sheets ipd 1366+390 light+dark
+IPD-018,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-019,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-020,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-021,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-022,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-023,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-024,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-025,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-026,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-027,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-028,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-029,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-030,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-031,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-032,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-033,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-034,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-035,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-036,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-037,A,yes,needs-data,captured as Super Admin only; table never seen
+IPD-038,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-039,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-040,B,no,not-applicable,deprecated redirect address
+IPD-041,A,yes,done,sheets ipd 1366+390 light+dark
+IPD-042,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-043,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-044,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-045,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-046,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-047,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-048,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-049,B,yes,partly,"capture shows top of IPD setup, procedures card not in view"
+IPD-050,B,yes,partly,only Add procedure dialog captured
+IPD-051,A,yes,partly,only confirm step captured
+IPD-052,B,yes,partly,IP number restart card not in captured area
+IPD-053,B,yes,partly,refund limit and back-date cards not in captured area
+IPD-054,B,yes,partly,visiting doctors card not in captured area
+IPD-055,B,yes,partly,only Unlink captured
+IPD-056,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-057,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-058,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-059,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-060,B,yes,partly,dialog footer below fold at 1366
+IPD-061,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-062,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-063,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-064,B,yes,done,sheets ipd 1366+390 light+dark
+IPD-065,B,no,not-applicable,"planned, no screen yet"
+OPD-001,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-002,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-003,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-004,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-005,B,yes,done,Re-captured with console logging: the error badge did not return
+OPD-006,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-007,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-008,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-009,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-010,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-011,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-012,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-013,A,yes,done,sheets opd 4 variants; pad stays white in dark; 1366 capture cut above Save row
+OPD-014,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-015,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-016,A,no,blocked,No compare pictures
+OPD-017,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-018,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-019,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-020,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-021,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-022,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-023,B,no,blocked,No compare pictures
+OPD-024,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-025,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-026,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-027,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-028,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-101,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-102,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-103,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-104,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-105,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-106,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-107,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-108,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-109,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-110,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-111,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-121,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-113,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-114,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-115,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-116,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-117,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-118,A,yes,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-120,B,yes,done,sheets opd / patients-opd 1366+390 light+dark
+BIL-001,B,yes,done,sheets investigations 4 variants
+BIL-002,B,yes,done,sheets investigations 4 variants
+BIL-003,B,yes,done,sheets investigations 4 variants
+BIL-004,B,yes,done,sheets investigations 4 variants
+BIL-005,B,yes,done,sheets investigations 4 variants
+BIL-007,B,yes,done,sheets investigations 4 variants
+BIL-012,B,yes,partly,no-refund note overprints Total line; 390 receipt scaled unreadably small
+BIL-008,B,yes,done,sheets lab 4 variants (redirect)
+BIL-020,B,yes,done,sheets billing 4 variants
+BIL-021,B,yes,done,sheets billing 4 variants
+BIL-022,B,yes,done,sheets billing 4 variants
+BIL-023,B,yes,done,sheets billing 4 variants
+BIL-024,B,yes,done,sheets billing 4 variants
+BIL-025,B,yes,done,sheets billing 4 variants
+BIL-026,B,yes,done,sheets billing 4 variants
+BIL-011,B,yes,done,sheets billing 4 variants
+BIL-013,B,yes,done,sheets billing 4 variants
+BIL-027,B,yes,done,sheets billing 4 variants
+BIL-028,B,yes,done,sheets billing 4 variants
+BIL-030,B,yes,done,sheets billing 4 variants
+BIL-031,B,yes,done,sheets billing 4 variants
+BIL-010,B,yes,done,sheets billing 4 variants
+SET-001,B,yes,done,sheets settings 1366+390 light+dark
+SET-002,B,yes,done,sheets administration 1366+390 light+dark
+SET-003,B,yes,done,sheets settings 1366+390 light+dark
+SET-004,B,yes,done,sheets settings 1366+390 light+dark
+SET-005,B,yes,done,sheets settings 1366+390 light+dark
+SET-006,B,yes,done,sheets settings 1366+390 light+dark
+SET-007,B,yes,done,sheets settings 1366+390 light+dark
+SET-008,B,yes,done,sheets settings 1366+390 light+dark
+SET-009,B,yes,done,sheets settings 1366+390 light+dark
+SET-010,B,yes,done,sheets settings 1366+390 light+dark
+SET-011,B,yes,done,sheets settings 1366+390 light+dark
+SET-012,B,yes,done,sheets administration 1366+390 light+dark
+SET-013,B,yes,done,sheets administration 1366+390 light+dark
+SET-014,B,yes,done,sheets administration 4 variants; fields lack required asterisks (minor)
+SET-015,B,yes,done,sheets administration 4 variants
+SET-016,B,yes,done,sheets administration 1366+390 light+dark
+SET-017,B,yes,done,sheets administration 1366+390 light+dark
+SET-018,B,yes,done,sheets administration 4 variants; fields lack required asterisks (minor)
+SET-019,B,yes,done,sheets administration 1366+390 light+dark
+SET-020,B,yes,done,sheets administration 4 variants
+SET-021,B,yes,done,sheets administration 4 variants
+SET-022,B,yes,done,sheets administration 1366+390 light+dark
+SET-023,B,yes,done,sheets settings 1366+390 light+dark
+SET-024,B,yes,done,sheets settings 1366+390 light+dark
+SET-025,B,yes,done,sheets settings 1366+390 light+dark
+SET-026,B,yes,done,"Buttons side by side at touch size on a phone, re-captured after the fix"
+SET-027,B,yes,done,"Same page and component as SET-026, re-checked through it"
+SET-028,B,yes,done,"Same page and component as SET-026, re-checked through it"
+SET-029,B,yes,done,sheets settings 1366+390 light+dark
+SET-030,B,yes,done,sheets settings 1366+390 light+dark
+SET-031,B,yes,done,sheets settings 1366+390 light+dark
+SET-032,B,yes,done,sheets settings 1366+390 light+dark
+SET-033,B,yes,done,sheets settings 1366+390 light+dark
+SET-034,B,yes,done,sheets settings 1366+390 light+dark
+SET-035,B,yes,done,sheets settings 1366+390 light+dark
+SET-036,B,yes,done,sheets settings 1366+390 light+dark
+SET-037,B,yes,done,sheets settings 1366+390 light+dark
+SET-038,B,yes,done,sheets settings 1366+390 light+dark
+SET-039,B,yes,done,sheets settings 1366+390 light+dark
+SET-040,B,yes,done,sheets settings 1366+390 light+dark
+SET-041,B,yes,done,sheets settings 1366+390 light+dark
+SET-042,B,yes,done,sheets settings 1366+390 light+dark
+SET-043,B,yes,needs-data,No app capture: count rule locked in seeded hospital; reference only
+SET-044,B,yes,done,sheets settings 1366+390 light+dark
+SET-045,B,yes,done,sheets settings 1366+390 light+dark
+SET-046,B,yes,done,sheets ipd 4 variants
+SET-047,B,yes,done,sheets pharmacy 1366+390 light+dark
+SET-048,B,yes,done,sheets pharmacy 1366+390 light+dark
+SET-049,B,yes,done,sheets pharmacy 1366+390 light+dark
+SET-050,B,yes,done,sheets pharmacy 1366+390 light+dark
+SET-051,B,yes,done,sheets pharmacy 1366+390 light+dark
+SET-052,B,yes,done,sheets pharmacy 1366+390 light+dark
+SET-053,B,yes,done,sheets pharmacy 1366+390 light+dark
+SET-054,A,yes,done,sheets radiology 4 variants
+SET-055,A,yes,done,sheets radiology 4 variants
+SET-056,A,yes,done,sheets radiology 4 variants
+PH-001,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-002,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-003,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-004,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-010,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-011,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-012,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-013,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-020,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-021,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-022,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-023,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-024,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-025,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-026,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-030,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-031,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-032,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-040,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-041,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-042,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-043,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-044,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-050,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-051,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-052,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-060,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-061,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-062,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-063,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-070,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-071,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-080,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-081,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-082,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-083,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-084,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-085,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-086,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-087,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-088,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-089,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-090,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-091,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-092,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-093,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-100,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-101,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-110,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-111,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-112,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-113,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-114,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-115,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-116,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-120,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-121,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-122,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-130,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-131,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-132,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-133,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-134,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-135,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-136,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-140,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-141,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-142,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-150,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-151,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-152,B,no,blocked,No compare pictures
+PH-153,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-154,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-155,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-156,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-157,B,yes,done,sheets pharmacy 1366+390 light+dark
+PH-160,B,no,blocked,No compare pictures
+PH-170,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-171,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-172,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-173,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-174,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-175,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-176,A,yes,done,sheets pharmacy 1366+390 light+dark
+PH-180,B,no,blocked,No compare pictures
+PH-181,B,no,blocked,No compare pictures
+PH-182,B,yes,done,sheets pharmacy 1366+390 light+dark
+AUTH-001,A,yes,done,sheets authentication 4 variants
+AUTH-002,A,yes,done,sheets authentication 4 variants
+AUTH-003,A,yes,done,sheets authentication 4 variants
+AUTH-004,A,yes,done,sheets authentication 4 variants
+AUTH-005,A,yes,done,sheets authentication 4 variants
+AUTH-006,A,yes,done,sheets authentication 4 variants
+AUTH-007,A,yes,done,sheets authentication 4 variants
+AUTH-008,A,yes,done,sheets authentication 4 variants
+AUTH-009,A,yes,done,sheets authentication 4 variants
+PAT-001,A,yes,done,sheets patient-portal 4 variants
+PAT-002,A,yes,partly,code step seen only at 1366 light; other captures show the too-many-attempts mobile step
+PAT-003,B,no,not-verified,no screenshot of patient home
+PAT-004,B,no,excluded,screen does not exist
+SHELL-001,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-002,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-003,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-004,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-005,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-006,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-007,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-008,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-009,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-010,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-011,A,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-012,A,yes,done,sheets dashboard 4 variants; recorded differences only
+SHELL-013,A,yes,done,sheets dashboard 4 variants; recorded differences only
+SHELL-023,B,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-022,B,yes,done,sheets shared-shell 1366+390 light+dark
+SHELL-014,B,yes,done,sheets activity-log 1366+390 light+dark
+SHELL-015,A,yes,done,sheets my-profile 4 variants
+SHELL-016,A,yes,done,sheets my-profile 4 variants
+SHELL-017,A,yes,done,sheets my-profile 4 variants
+SHELL-018,A,yes,done,sheets my-profile 4 variants
+SHELL-019,A,yes,done,sheets my-profile 4 variants
+SHELL-020,A,yes,done,sheets my-profile 4 variants
+SHELL-021,B,yes,done,sheets printing 4 variants; page lacks header icon tile and Printing breadcrumb (minor)
+HQ-001,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-002,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-003,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-004,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-005,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-006,B,no,not-verified,onboard done screen not captured
+HQ-007,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-008,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-009,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-010,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-011,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-012,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-013,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-014,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-015,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-016,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-017,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-018,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-019,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-020,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-021,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-022,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-023,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-024,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-025,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-026,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-027,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-028,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-029,B,yes,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-030,B,no,excluded,API only; no web screen
+RAD-001,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-002,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-003,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-004,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-005,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-006,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-007,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-008,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-009,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-010,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-011,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-012,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-013,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-014,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-015,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-016,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-017,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-018,A,yes,done,sheets radiology 1366+390 light+dark
+RAD-019,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-020,B,yes,done,sheets radiology 1366+390 light+dark
+RAD-021,B,yes,not-applicable,sheets radiology 1366+390 light+dark
+NEW-auth-portal-profile-print-1,B,no,partly,"No reference screen exists; app seen at 1366 and 390, light and dark; dark page is correct after the print-frame fix"
+NEW-billing-1,B,no,partly,"No reference screen exists; app seen at 1366 and 390, light and dark; dark page is correct after the print-frame fix"
+NEW-dashboard-1,B,false,done,"new/after/NEW-dashboard-1-{1366,390}-{light,dark}.png - not-found card, no reference picture"
+NEW-dashboard-2,B,false,not-applicable,/app/landing only redirects and renders nothing
+NEW-dashboard-3,B,false,done,"new/after/NEW-dashboard-3-{1366,390}-{light,dark}.png - dashboard frame with the load-error notice; no reference picture"
+NEW-ipd-care-1,,,not-verified,No comparison row written
+NEW-ipd-care-2,,,not-verified,No comparison row written
+NEW-opd-1,B,no,done,new/after/NEW-opd-1-* | no reference; follows the page/dialog pattern
+NEW-opd-2,B,no,done,new/after/NEW-opd-2-* | no reference; follows the page/dialog pattern
+NEW-opd-3,B,no,done,new/after/NEW-opd-3-* | no reference; follows the page/dialog pattern
+NEW-patients-1,B,no,done,new/after/NEW-patients-1-* | no reference; follows the page/dialog pattern
+NEW-patients-2,B,no,done,new/after/NEW-patients-2-* | no reference; follows the page/dialog pattern
+NEW-settings-1,B,no,partly,"new/after/NEW-settings-1-*.png | no reference screen; app seen in 4 variants, looks right"
+NEW-settings-2,B,no,partly,"new/after/NEW-settings-2-*.png | no reference screen; app seen in 4 variants, looks right"
+NEW-settings-3,B,no,partly,"new/after/NEW-settings-3-*.png | no reference screen; app seen in 4 variants, looks right"

@@ -352,4 +352,5 @@ Done and merged: everything up to and including Step 7e (PR #54). Step 7f is bui
 | Pharmacy, radiology, investigations                    | Built, not pushed | `ui/4-modules`                      |
 | Settings hub, admin, HQ, profile, auth, portal, prints | Built, not pushed | `ui/5-admin`                        |
 | Review, sweep, ledger, manual test                     | Built, not pushed | `ui/6-regression`                   |
+| Fidelity pass against the reference (29 Dec)           | Built, not pushed | `ui/7-fidelity`                     |
 | Hardware, Safari, Firefox, real printers               | Not tested        | `guides/manual-test-ui-redesign.md` |
