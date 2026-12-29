@@ -68,7 +68,10 @@ describe('IPD dashboard', () => {
     const table = screen.getByRole('table', { name: copy.weekTitle });
     expect(within(table).getAllByRole('row')).toHaveLength(8);
     expect(within(table).getByRole('row', { name: '24 Nov 3' })).toBeTruthy();
-    expect(screen.getByTitle('22 Nov: 2')).toBeTruthy();
+    // each day is a button that says its day and count, with all seven days written under the bars
+    expect(screen.getByRole('button', { name: '22 Nov: 2' }).getAttribute('tabindex')).toBe('0');
+    expect(screen.getAllByRole('button', { name: / Nov: \d+$/ })).toHaveLength(7);
+    expect(screen.getByText(copy.chartToday)).toBeTruthy();
   });
 
   it('offers New admission only to who may admit, and leaves occupancy out without the rooms', () => {
