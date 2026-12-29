@@ -63,9 +63,9 @@ export function DataTable<T extends { id: string }>({
   /**
    * Stack the rows as on a phone when the table's OWN box is too narrow for its columns, so nothing runs off the
    * edge. Pick the smallest that is wider than the table needs: `tight` 36rem, `snug` 42rem, `medium` 45rem,
-   * `wide` 54rem. Left out, the number of columns decides.
+   * `wide` 54rem. Left out, the number of columns decides. `never`: a few short columns that fit a narrow card.
    */
-  stacksBelow?: 'tight' | 'snug' | 'medium' | 'wide';
+  stacksBelow?: 'never' | 'tight' | 'snug' | 'medium' | 'wide';
   /** A full-width line under a row (an editor that would not fit in a cell); nothing when it returns null. */
   rowDetail?: (row: T) => ReactNode;
 }) {
