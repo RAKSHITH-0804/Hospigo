@@ -57,8 +57,8 @@ value should be missing on a phone. Note what fails with the screen, width, them
 | Patients: register, open the record                      | Banner, tabs, history                                          |
 | Billing: collection report, then print preview           | Totals equal the screen; money never breaks in the middle      |
 
-Known from before this branch: on the scan receipt the "No refund" line prints over the word "Total". Please
-decide whether to fix the print template.
+Scan receipt: print a bill with a scan. "No refund once the scan is done." must sit under "Paid" (under
+"Payment" on a refunded bill), clear of "Total". A bill with more than three items still runs into "Total".
 
 ## 5. Settings and administration (Super Admin)
 

@@ -8,7 +8,7 @@ On `ui/7-fidelity` (on top of `ui/6-regression`), committed, **not pushed**. 344
 
 **Next:** Rakshith's [hand test](guides/manual-test-ui-redesign.md), then one PR into `develop` (text: `docs/overnight/pr-ui-7-fidelity.md`).
 
-**Open:** the scan receipt's "No refund" line overprints "Total" (same on develop); no single clean full browser run after the last fixes; screens not seen (see the report).
+**Open:** a scan receipt with more than three items still runs into "Total" (the "No refund" overlap is fixed); screens not seen (see the report).
 
 ### UI redesign (27 Dec 2026)
 
