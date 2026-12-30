@@ -1,6 +1,8 @@
 import { InkSvg } from '@/components/opd/ink-svg';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
+import { inkChunks } from '@/lib/opd/ink';
+import { cn } from '@/lib/utils';
 import { imageUrl } from '@/lib/images/types';
 import {
   flowPageRule,
@@ -12,18 +14,27 @@ import {
 const copy = staffCopy.print.clinicalSheet;
 const rxCopy = staffCopy.print.prescription;
 
-function Content({ section }: { section: SheetSection }) {
+type Chunk = { top: number; bottom: number };
+
+function Content({ section, chunks }: { section: SheetSection; chunks?: Chunk[] }) {
   const content: SheetContent = section.content;
   switch (content.kind) {
     case 'text':
       return <p className="csheet-text">{content.text}</p>;
     case 'ink':
       return (
-        <InkSvg
-          doc={content.doc}
-          className="csheet-ink"
-          label={fill(copy.handwriting, { section: section.heading.toLowerCase() })}
-        />
+        <>
+          {(chunks ?? inkChunks(content.doc)).map((chunk) => (
+            <div key={chunk.top} className="csheet-ink-piece">
+              <InkSvg
+                doc={content.doc}
+                slice={chunk}
+                className="csheet-ink"
+                label={fill(copy.handwriting, { section: section.heading.toLowerCase() })}
+              />
+            </div>
+          ))}
+        </>
       );
     case 'lines':
       return (
@@ -65,11 +76,36 @@ function Content({ section }: { section: SheetSection }) {
   }
 }
 
-function Section({ section }: { section: SheetSection }) {
+const isLongInk = (section: SheetSection): boolean =>
+  section.content.kind === 'ink' && inkChunks(section.content.doc).length > 1;
+
+/**
+ * One section. Long handwriting may break across pages, between its pieces. `chunks` draws only those pieces;
+ * `continued` leaves the heading out (it is printed with the first pieces).
+ */
+function Section({
+  section,
+  chunks,
+  continued = false,
+  continues = false,
+}: {
+  section: SheetSection;
+  chunks?: Chunk[];
+  continued?: boolean;
+  /** The rest of this section follows in the signature block. */
+  continues?: boolean;
+}) {
   return (
-    <section className="csheet-section" data-section={section.key}>
-      {section.heading ? <h2 className="csheet-heading">{section.heading}</h2> : null}
-      <Content section={section} />
+    <section
+      className={cn(
+        'csheet-section',
+        isLongInk(section) && 'csheet-section-long',
+        continues && 'csheet-section-continues',
+      )}
+      data-section={section.key}
+    >
+      {section.heading && !continued ? <h2 className="csheet-heading">{section.heading}</h2> : null}
+      <Content section={section} chunks={chunks} />
     </section>
   );
 }
@@ -90,6 +126,9 @@ export function ClinicalSheet({
   const { doctor, patient } = data;
   const last = data.sections[data.sections.length - 1];
   const rest = last ? data.sections.slice(0, -1) : [];
+  // long handwriting as the last section: only its last piece is held together with the signature
+  const lastChunks =
+    last && last.content.kind === 'ink' && isLongInk(last) ? inkChunks(last.content.doc) : null;
   const signature = (
     <div className="csheet-signature">
       {data.signatureImageId ? (
@@ -163,9 +202,18 @@ export function ClinicalSheet({
         {rest.map((section) => (
           <Section key={section.key} section={section} />
         ))}
-        {/* the last section and the signature stay together on one page */}
+        {last && lastChunks ? (
+          <Section section={last} chunks={lastChunks.slice(0, -1)} continues />
+        ) : null}
+        {/* the last section (or its last piece) and the signature stay together on one page */}
         <div className="csheet-tail">
-          {last ? <Section section={last} /> : null}
+          {last ? (
+            <Section
+              section={last}
+              chunks={lastChunks?.slice(-1)}
+              continued={lastChunks !== null}
+            />
+          ) : null}
           {variant === 'prescription' && data.instructions ? (
             <p className="csheet-instructions csheet-text">
               <span className="csheet-strong">{rxCopy.instructions}</span> {data.instructions}

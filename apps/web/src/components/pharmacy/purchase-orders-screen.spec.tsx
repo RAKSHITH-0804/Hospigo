@@ -411,7 +411,11 @@ describe('PurchaseOrdersScreen', () => {
     const order = await screen.findByRole('dialog');
     fireEvent.click(await within(order).findByRole('button', { name: copy.detail.priceHistory }));
     expect(await screen.findByText('INV-1')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: copy.history.close }).at(-1)!);
+    // the history window's own Close (the order window keeps one in its foot)
+    const historyWindow = screen.getAllByRole('dialog').at(-1)!;
+    fireEvent.click(
+      within(historyWindow).getAllByRole('button', { name: copy.history.close }).at(-1)!,
+    );
     fireEvent.click(await within(order).findByRole('button', { name: copy.detail.receive }));
     const dialog = (await screen.findAllByRole('dialog')).at(-1)!;
     fireEvent.change(within(dialog).getByLabelText(copy.receive.invoice), {

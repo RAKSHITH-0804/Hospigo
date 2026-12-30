@@ -1,7 +1,7 @@
 'use client';
 
 import { Building2 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { StarterButton } from '@/components/admin/starter-button';
 import { EmptyState } from '@/components/states/empty-state';
 import { Alert } from '@/components/ui/alert';
@@ -13,6 +13,7 @@ import { EntityCard } from '@/components/ui/entity-card';
 import { InputField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Modal } from '@/components/ui/modal';
+import { Panel } from '@/components/ui/panel';
 import { Progress } from '@/components/ui/progress';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffCopy } from '@/config/staff-copy';
@@ -27,7 +28,7 @@ const consoleCopy = staffCopy.admin.console;
 type Editing = { branch: IndigoBranch; focus: 'name' | 'code' } | null;
 
 /**
- * The branches of one hospital as searchable cards (or a table when there are many). Edit, New code,
+ * The branches of one hospital as a searchable table (or cards). Edit, New code,
  * Modules and Switch off use the same HQ routes as before: the API checks the permission, that the
  * branch belongs to the hospital, the access-code rules, and that the last active branch stays on.
  * Access codes are only present in the data for an HQ Admin; HQ Staff see none.
@@ -48,8 +49,11 @@ export function BranchesPanel({
   onOpenModules: () => void;
 }) {
   const rows = hospital.branches;
+  const editFormId = useId();
+  const addFormId = useId();
+  const hasCodes = rows.some((b) => b.accessCode !== undefined);
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'cards' | 'table'>('cards');
+  const [view, setView] = useState<'cards' | 'table'>('table');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
@@ -213,24 +217,25 @@ export function BranchesPanel({
       cell: (b) => <span className="font-semibold">{b.name}</span>,
     },
     { id: 'code', header: consoleCopy.branchTableCode, cell: (b) => b.code },
-    {
-      id: 'access',
-      header: consoleCopy.branchTableAccess,
-      cell: (b) => b.accessCode ?? '—',
-      hideOnPhone: true,
-    },
+    ...(hasCodes
+      ? [
+          {
+            id: 'access',
+            header: consoleCopy.branchTableAccess,
+            cell: (b: IndigoBranch) => b.accessCode ?? '—',
+          },
+        ]
+      : []),
     {
       id: 'main',
       header: consoleCopy.branchTableMain,
       cell: (b) => (b.isMain ? consoleCopy.branchYes : consoleCopy.branchNo),
-      hideOnPhone: true,
     },
     { id: 'status', header: consoleCopy.branchTableStatus, cell: statusBadge },
     {
       id: 'modules',
       header: consoleCopy.branchTableModules,
       cell: (b) => fill(copy.modulesOfTotal, { n: b.modules.length, total: held.length }),
-      hideOnPhone: true,
     },
     {
       id: 'actions',
@@ -241,109 +246,132 @@ export function BranchesPanel({
 
   return (
     <div className="flex flex-col gap-[var(--sp-3)]">
-      <div className="kit-toolbar">
-        <SearchBox
-          label={copy.search}
-          placeholder={copy.search}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <span className="type-small text-muted-foreground">
-          {fill(copy.workspaces, { n: rows.length })}
-        </span>
-        <FilterTabs
-          label={copy.viewLabel}
-          value={view}
-          onChange={(value) => setView(value as 'cards' | 'table')}
-          items={[
-            { value: 'cards', label: copy.viewCards },
-            { value: 'table', label: copy.viewTable },
-          ]}
-        />
-        {canEdit ? (
-          <Button
-            type="button"
-            onClick={() => {
-              setDraft({ code: '', name: '', accessCode: '', moduleCodes: [...hospital.modules] });
-              setEditError(null);
-              setAdding(true);
-            }}
-          >
-            {consoleCopy.branchAdd}
-          </Button>
-        ) : null}
-      </div>
-
-      {shown.length === 0 ? (
-        <EmptyState title={copy.noMatch} />
-      ) : view === 'cards' ? (
-        <div className="kit-card-grid">
-          {shown.map((branch) => (
-            <EntityCard
-              key={branch.id}
-              icon={<Building2 className="size-4" />}
-              title={branch.name}
-              status={statusBadge(branch)}
-              actions={actions(branch)}
+      <Panel title={staffCopy.admin.hq.tabBranches} table>
+        <div className="kit-toolbar hq-branch-toolbar">
+          <SearchBox
+            label={copy.search}
+            placeholder={copy.search}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <span className="type-small text-muted-foreground">
+            {fill(copy.workspaces, { n: rows.length })}
+          </span>
+          <FilterTabs
+            label={copy.viewLabel}
+            value={view}
+            onChange={(value) => setView(value as 'cards' | 'table')}
+            items={[
+              { value: 'cards', label: copy.viewCards },
+              { value: 'table', label: copy.viewTable },
+            ]}
+          />
+          {canEdit ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setDraft({
+                  code: '',
+                  name: '',
+                  accessCode: '',
+                  moduleCodes: [...hospital.modules],
+                });
+                setEditError(null);
+                setAdding(true);
+              }}
             >
-              <dl className="kit-facts">
-                <div>
-                  <dt>{consoleCopy.branchTableCode}</dt>
-                  <dd>
-                    {branch.code}
-                    {branch.isMain ? <Badge variant="info">{copy.mainBranch}</Badge> : null}
-                  </dd>
-                </div>
-                {branch.accessCode !== undefined ? (
+              {consoleCopy.branchAdd}
+            </Button>
+          ) : null}
+        </div>
+
+        {shown.length === 0 ? (
+          <EmptyState title={copy.noMatch} />
+        ) : view === 'cards' ? (
+          <div className="kit-card-grid">
+            {shown.map((branch) => (
+              <EntityCard
+                key={branch.id}
+                icon={<Building2 className="size-4" />}
+                title={branch.name}
+                status={statusBadge(branch)}
+                actions={actions(branch)}
+              >
+                <dl className="kit-facts">
                   <div>
-                    <dt>{consoleCopy.branchTableAccess}</dt>
+                    <dt>{consoleCopy.branchTableCode}</dt>
                     <dd>
-                      <code className="kit-code">{branch.accessCode}</code>
+                      {branch.code}
+                      {branch.isMain ? <Badge variant="info">{copy.mainBranch}</Badge> : null}
                     </dd>
                   </div>
-                ) : null}
-              </dl>
-              <div className="flex flex-wrap gap-[var(--sp-1)]">
-                {branch.modules.length === 0 ? (
-                  <span className="type-small text-muted-foreground">{copy.noModules}</span>
-                ) : (
-                  branch.modules.map((code) => (
-                    <Badge key={code} variant="info">
-                      {moduleName(code)}
-                    </Badge>
-                  ))
-                )}
-              </div>
-              <span className="type-small text-muted-foreground">
-                {fill(copy.modulesOfTotal, { n: branch.modules.length, total: held.length })}
-              </span>
-              <Progress
-                value={branch.modules.length}
-                max={Math.max(held.length, 1)}
-                label={copy.modulesProgress}
-              />
-            </EntityCard>
-          ))}
-        </div>
-      ) : (
-        <DataTable<IndigoBranch>
-          caption={consoleCopy.branchTableName}
-          rows={shown}
-          columns={columns}
-        />
-      )}
+                  {branch.accessCode !== undefined ? (
+                    <div>
+                      <dt>{consoleCopy.branchTableAccess}</dt>
+                      <dd>
+                        <code className="kit-code">{branch.accessCode}</code>
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <div className="flex flex-wrap gap-[var(--sp-1)]">
+                  {branch.modules.length === 0 ? (
+                    <span className="type-small text-muted-foreground">{copy.noModules}</span>
+                  ) : (
+                    branch.modules.map((code) => (
+                      <Badge key={code} variant="info">
+                        {moduleName(code)}
+                      </Badge>
+                    ))
+                  )}
+                </div>
+                <span className="type-small text-muted-foreground">
+                  {fill(copy.modulesOfTotal, { n: branch.modules.length, total: held.length })}
+                </span>
+                <Progress
+                  value={branch.modules.length}
+                  max={Math.max(held.length, 1)}
+                  label={copy.modulesProgress}
+                />
+              </EntityCard>
+            ))}
+          </div>
+        ) : (
+          <DataTable<IndigoBranch>
+            caption={staffCopy.admin.hq.tabBranches}
+            rows={shown}
+            columns={columns}
+          />
+        )}
+      </Panel>
 
       {canStarter ? <StarterButton hospitalId={hospital.id} /> : null}
       {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
 
       {editing ? (
         <Modal
-          narrow
+          form
           title={editing.focus === 'code' ? copy.newCodeTitle : copy.editTitle}
           onClose={() => setEditing(null)}
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setEditing(null)}
+              >
+                {consoleCopy.branchCancel}
+              </Button>
+              <Button type="submit" form={editFormId} disabled={busy}>
+                {busy ? consoleCopy.branchSaving : consoleCopy.branchSave}
+              </Button>
+            </>
+          }
         >
           <form
-            className="flex flex-col gap-[var(--sp-3)]"
+            id={editFormId}
+            className="flex flex-col gap-[var(--space-3)]"
             onSubmit={(event) => void saveEdit(event)}
           >
             <InputField
@@ -362,31 +390,38 @@ export function BranchesPanel({
               onChange={(e) => setEditCode(e.target.value)}
             />
             {editError ? <Alert tone="danger">{editError}</Alert> : null}
-            <div className="flex flex-wrap justify-end gap-[var(--sp-2)]">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setEditing(null)}
-              >
-                {consoleCopy.branchCancel}
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? consoleCopy.branchSaving : consoleCopy.branchSave}
-              </Button>
-            </div>
           </form>
         </Modal>
       ) : null}
 
       {adding ? (
-        <Modal title={copy.addTitle} onClose={() => setAdding(false)}>
+        <Modal
+          form
+          title={copy.addTitle}
+          onClose={() => setAdding(false)}
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setAdding(false)}
+              >
+                {consoleCopy.branchCancel}
+              </Button>
+              <Button type="submit" form={addFormId} disabled={busy}>
+                {busy ? consoleCopy.branchSaving : consoleCopy.branchAdd}
+              </Button>
+            </>
+          }
+        >
           <form
+            id={addFormId}
             className="flex flex-col gap-[var(--sp-3)]"
             onSubmit={(event) => void addBranch(event)}
           >
             <p className="type-small text-muted-foreground">{consoleCopy.branchAddHint}</p>
-            <div className="grid gap-[var(--sp-3)] md:grid-cols-3">
+            <div className="hq-dialog-two">
               <InputField
                 label={consoleCopy.branchCode}
                 value={draft.code}
@@ -426,19 +461,6 @@ export function BranchesPanel({
               ))}
             </div>
             {editError ? <Alert tone="danger">{editError}</Alert> : null}
-            <div className="flex flex-wrap justify-end gap-[var(--sp-2)]">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setAdding(false)}
-              >
-                {consoleCopy.branchCancel}
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? consoleCopy.branchSaving : consoleCopy.branchAdd}
-              </Button>
-            </div>
           </form>
         </Modal>
       ) : null}

@@ -1,5 +1,6 @@
 'use client';
 
+import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useBedChange } from '@/components/ipd/bed-dialogs';
@@ -12,6 +13,8 @@ import { InputField } from '@/components/ui/field';
 import { refusalOf } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
+import { TwoLine } from '@/components/ui/two-line';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -37,16 +40,18 @@ const TONES: Record<CancelRequestStatus, BadgeVariant> = {
 /** The patient and the IP number, linked to the patient file for who may open it. */
 function Who({ request, link }: { request: DecidedCancel; link: boolean }) {
   return (
-    <>
-      <strong className="type-label-strong">{request.patientName}</strong>{' '}
-      {link ? (
-        <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
-          {request.ipNumber}
-        </Link>
-      ) : (
-        <span>{request.ipNumber}</span>
-      )}
-    </>
+    <TwoLine
+      primary={request.patientName}
+      secondary={
+        link ? (
+          <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
+            {request.ipNumber}
+          </Link>
+        ) : (
+          request.ipNumber
+        )
+      }
+    />
   );
 }
 
@@ -144,16 +149,16 @@ function DecisionDialog({
             setNote(e.target.value);
           }}
         />
-        <div className="settings-actions">
+        <div className="settings-actions ipd-dialog-foot">
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {staffCopy.ipd.file.keep}
+          </Button>
           <Button type="submit" disabled={change.saving} className="touch-target">
             {change.saving
               ? staffCopy.ipd.admit.saving
               : approving
                 ? copy.approveSubmit
                 : words.decline}
-          </Button>
-          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
-            {staffCopy.ipd.file.keep}
           </Button>
         </div>
       </form>
@@ -196,11 +201,21 @@ export function CancelApprovals({
   return (
     <>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <div className="stat-grid">
-        <StatCard label={copy.waiting} value={list.counts.waiting} />
-        <StatCard label={words.approvedThisMonth} value={list.counts.approvedThisMonth} />
-        <StatCard label={words.declinedThisMonth} value={list.counts.declinedThisMonth} />
-      </div>
+      <StatRow>
+        <StatCard icon={<Clock />} tone="amber" label={copy.waiting} value={list.counts.waiting} />
+        <StatCard
+          icon={<CheckCircle2 />}
+          tone="green"
+          label={words.approvedThisMonth}
+          value={list.counts.approvedThisMonth}
+        />
+        <StatCard
+          icon={<XCircle />}
+          tone="rose"
+          label={words.declinedThisMonth}
+          value={list.counts.declinedThisMonth}
+        />
+      </StatRow>
       <IpdCard title={copy.requests}>
         {list.counts.waiting > list.waiting.length ? (
           <p className="type-small text-muted-foreground">

@@ -1,0 +1,36 @@
+screen_id,status,evidence
+PH-001,verified,dash-320-dark / dash-768-light / dash-1024-dark / dash-1920-light .png
+PH-002,verified,light-1366-_app_pharmacy.png
+PH-003,implemented,dashboard stock search not exercised
+PH-004,verified,light-1366-_app_pharmacy.png; cust-768-light.png (collapsed rail)
+PH-010,verified,light-1366-_app_pharmacy_tab_inbox.png; inbox-320-dark.png (empty state only)
+PH-011,implemented,no prescription data on the stack
+PH-012,implemented,not opened
+PH-013,implemented,no prescription data; paper styles untouched
+PH-020,verified,basket-1366-light / basket-1920-dark / basket-390-light / basket-320-light .png
+PH-021,implemented,no prescription data
+PH-022,implemented,no schedule H1/X medicine sold
+PH-023,verified,done-1366.png
+PH-024,verified,review: batch-light-320.png
+PH-025,verified,quote-1366.png
+PH-026,verified,quote-1366.png; basket-1920-dark.png
+PH-030,verified,bills-1366-light / bills-390-dark .png
+PH-031,verified,billdlg-1366-light.png
+PH-032,verified,review: r0-dark-320.png (phone view after the label fix); r1-light-390.png then text-fixed-390.png (plain text)
+PH-040,verified,return-open-1366 / return-open-320 .png
+PH-041,implemented,refund step not reviewed
+PH-042,implemented,return-done.png captured but not reviewed
+PH-043,verified,returns-1366-light.png
+PH-044,verified,review: r2-dark-320.png
+PH-050,verified,cust-768-light.png
+PH-051,verified,review: e-customers-light-390.png (add form)
+PH-052,implemented,dialog not opened
+PH-060,verified,light-1366-_app_pharmacy_tab_dues.png (empty state only)
+PH-061,implemented,no credit customer on the stack
+PH-062,implemented,no credit customer on the stack
+PH-063,implemented,no dues receipt on the stack; phone stacking added
+PH-070,verified,review: offers-light-390.png (empty list)
+PH-071,verified,review: e-offers-dark-320.png (add form)
+PH-180,not-applicable,no screen in source
+PH-181,not-applicable,no entry screen in source
+PH-182,implemented,inherits shared design; OPD editor not opened

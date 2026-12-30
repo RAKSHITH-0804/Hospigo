@@ -45,6 +45,9 @@ const json = (body: unknown, status = 200) => ({
   json: async () => body,
 });
 
+/** The list itself: the side panel "Current queue" repeats names and tokens beside it. */
+const list = () => within(screen.getByRole('table', { name: copy.title }));
+
 beforeEach(() => {
   fetchMock.mockReset();
   clearClientRefreshLatchForTests();
@@ -66,12 +69,13 @@ describe('OpdQueue', () => {
         canRecordVitals
       />,
     );
-    expect(screen.getByText('T1')).toBeTruthy();
-    expect(screen.getByText('Ravi Kumar')).toBeTruthy();
+    expect(list().getByText('T1')).toBeTruthy();
+    expect(list().getByText('Ravi Kumar')).toBeTruthy();
     expect(screen.getByText(/NHEL0001 · Male · 41 years/)).toBeTruthy();
     expect(screen.getByText(/NHEL0002 · Female · —/)).toBeTruthy();
-    expect(screen.getByText(copy.statusWaiting)).toBeTruthy();
-    expect(screen.getByText(copy.statusInConsultation)).toBeTruthy();
+    // the status chip (the tab of the same name has its count in a chip of its own)
+    expect(list().getByText(copy.statusWaiting, { selector: '[data-slot="badge"]' })).toBeTruthy();
+    expect(list().getByText(copy.statusInConsultation)).toBeTruthy();
     expect(screen.getByText(copy.vitalsDone)).toBeTruthy();
     expect(screen.getByText(copy.vitalsPending)).toBeTruthy();
     expect(screen.getByRole('status').textContent).toContain('1 waiting, 1 in consultation');
@@ -96,7 +100,7 @@ describe('OpdQueue', () => {
     // a patient of today carries no tag
     expect(screen.queryByText(/From 19 Nov 2026/)).toBeNull();
     expect(screen.getAllByText(/^From /)).toHaveLength(1);
-    expect(screen.getByText('T9')).toBeTruthy();
+    expect(list().getByText('T9')).toBeTruthy();
   });
 
   it('a doctor sees only their own queue (no doctor column) and Open + Vitals links', () => {
@@ -131,7 +135,7 @@ describe('OpdQueue', () => {
       />,
     );
     expect(screen.getByText(copy.colDoctor)).toBeTruthy();
-    expect(screen.getByText('Dr Rao')).toBeTruthy();
+    expect(list().getByText('Dr Rao')).toBeTruthy();
     expect(screen.queryByRole('link', { name: copy.open })).toBeNull();
     expect(screen.getAllByRole('link', { name: copy.vitals })).toHaveLength(2);
   });
@@ -160,17 +164,17 @@ describe('OpdQueue', () => {
     );
     // doctors and nurses act, so they start on Waiting: the completed patient is not in that tab
     expect(
-      screen.getByRole('button', { name: `${copy.tabWaiting} (2)` }).getAttribute('aria-pressed'),
+      screen.getByRole('button', { name: `${copy.tabWaiting} 2` }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.queryByText('Anil Seen')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} (1)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 1` }));
     expect(screen.getByText('Anil Seen')).toBeTruthy();
-    expect(screen.queryByText('Ravi Kumar')).toBeNull();
+    expect(list().queryByText('Ravi Kumar')).toBeNull();
     expect(screen.getByText(copy.statusCompleted)).toBeTruthy();
     expect(screen.getByText(/^at /)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} (3)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} 3` }));
     expect(screen.getByText('Anil Seen')).toBeTruthy();
-    expect(screen.getByText('Ravi Kumar')).toBeTruthy();
+    expect(list().getByText('Ravi Kumar')).toBeTruthy();
   });
 
   it('a completed patient gets View (note) and Vitals, not Open; no earlier-day tag for completed ones', () => {
@@ -183,7 +187,7 @@ describe('OpdQueue', () => {
         canRecordVitals
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} (1)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 1` }));
     expect(screen.queryByRole('link', { name: copy.open })).toBeNull();
     expect(screen.getByRole('link', { name: copy.view }).getAttribute('href')).toBe(
       '/app/opd/visits/v9/consult',
@@ -207,10 +211,10 @@ describe('OpdQueue', () => {
       />,
     );
     expect(
-      screen.getByRole('button', { name: `${copy.tabAll} (3)` }).getAttribute('aria-pressed'),
+      screen.getByRole('button', { name: `${copy.tabAll} 3` }).getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getByText('Anil Seen')).toBeTruthy();
-    expect(screen.getByText('Ravi Kumar')).toBeTruthy();
+    expect(list().getByText('Ravi Kumar')).toBeTruthy();
     expect(screen.getByText(copy.colDoctor)).toBeTruthy();
     expect(screen.getAllByText(copy.vitalsDone)).toHaveLength(2);
     expect(screen.queryByRole('link')).toBeNull();
@@ -246,7 +250,7 @@ describe('OpdQueue', () => {
         canRecordVitals
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} (0)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabCompleted} 0` }));
     expect(screen.getByText(copy.emptyCompletedTitle)).toBeTruthy();
   });
 
@@ -285,8 +289,8 @@ describe('OpdQueue', () => {
       fireEvent.change(select, { target: { value: 'd2' } });
     });
     expect(fetchMock.mock.calls[0]![0]).toBe(`${OPD_QUEUE_API}?doctorProfileId=d2`);
-    expect(screen.queryByText('Ravi Kumar')).toBeNull();
-    expect(screen.getByText('Sita Devi')).toBeTruthy();
+    expect(list().queryByText('Ravi Kumar')).toBeNull();
+    expect(list().getByText('Sita Devi')).toBeTruthy();
     // the choices stay (they come from the whole branch queue), and Refresh keeps the doctor
     expect(within(select).getByText('Dr Anil')).toBeTruthy();
     await act(async () => {
@@ -349,8 +353,8 @@ describe('OpdQueue', () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]![0]).toBe(OPD_QUEUE_API);
-    expect(screen.getByText('New Person')).toBeTruthy();
-    expect(screen.queryByText('Sita Devi')).toBeNull();
+    expect(list().getByText('New Person')).toBeTruthy();
+    expect(list().queryByText('Sita Devi')).toBeNull();
   });
 
   it('refreshes by itself every N seconds, not before, and never when set to 0', async () => {
@@ -425,7 +429,7 @@ describe('OpdQueue', () => {
       fireEvent.click(screen.getByRole('button', { name: copy.refresh }));
     });
     expect(screen.getByRole('alert').textContent).toBe(copy.refreshFailed);
-    expect(screen.getByText('Ravi Kumar')).toBeTruthy();
+    expect(list().getByText('Ravi Kumar')).toBeTruthy();
     fetchMock.mockResolvedValueOnce(json(queue()));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: copy.refresh }));
@@ -546,7 +550,7 @@ describe('OpdQueue: Report review strip', () => {
       />,
     );
     expect(screen.queryByRole('region', { name: reviewCopy.strip.heading })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} (1)` }));
+    fireEvent.click(screen.getByRole('button', { name: `${copy.tabAll} 1` }));
     expect(screen.getByText(reviewCopy.tag)).toBeTruthy();
   });
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 29 Dec 2026 (UI fidelity pass; branch ui/7-fidelity, not pushed)
+
+- **Changed:** every screen was compared with the approved design and brought closer to it, light and dark, phone and laptop.
+- **Changed:** the pharmacy counter asks before New sale or Clear and shows Total units and Subtotal; IPD money dialogs mark required fields; HQ branches show as a table with a Cards view.
+- **Fixed:** "Change to give" stays visible at the counter; the Help button, patient-number buttons and HQ file field on small screens.
+- No migration, API, permission or route change.
+
+## 27 Dec 2026 (UI redesign; branches ui/0-fixes to ui/6-regression, not pushed)
+
+- **Changed:** the approved design is on every screen, with a dark theme, a search box (Ctrl/Cmd+K), tables that stack instead of scrolling sideways, and Settings as a category hub.
+- **Fixed:** long handwriting is no longer cut at 24 lines; the pen page asks before losing writing; "All my branches" on the dashboard reloads the numbers; the doctor's new-report count covers only the latest report version.
+- **Added:** "Print money statement" (every deposit and refund of an admission); available doctors in bold on New visit.
+- No migration, grant, role or permission code. One API query changed (report notices); no response shape changed.
+
 ## 25 Dec 2026 (four open items; branch feature/billing-module, not pushed)
 
 - **Fixed:** a scan report opened from the Orders tab now writes "Opened a report" in the Activity log with the admission's IP number, beside the report's own view line.

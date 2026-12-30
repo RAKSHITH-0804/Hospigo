@@ -119,6 +119,7 @@ export function LeaveRequestsDialog({
     {
       id: 'state',
       header: copy.columns.state,
+      nowrap: true,
       cell: (r) => (
         <span className="cluster">
           <Badge variant={TONE[r.status]}>{copy.status[r.status] ?? r.status}</Badge>
@@ -161,7 +162,16 @@ export function LeaveRequestsDialog({
   ];
 
   return (
-    <Modal title={copy.dialogTitle} onClose={onClose}>
+    <Modal
+      wide
+      title={copy.dialogTitle}
+      onClose={onClose}
+      footer={
+        <Button type="button" variant="outline" onClick={onClose}>
+          {staffCopy.modal.close}
+        </Button>
+      }
+    >
       <div className="section-stack">
         <div className="settings-field-narrow">
           <SelectField

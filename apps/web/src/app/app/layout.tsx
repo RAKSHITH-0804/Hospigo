@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react';
 import { notificationIdsFor } from '@/config/notifications';
 import { NotificationsProvider } from '@/components/notifications/notifications-provider';
+import { GlobalSearch } from '@/components/search/global-search';
 import { AppShell } from '@/components/shell/app-shell';
 import {
   BILLING_HREF,
+  billingAccess,
+  billingTabHref,
+  billingTabs,
   OPD_REFUNDS_OUTSIDE_BILLING_HREF,
   opdRefundsOutsideBilling,
   showsBillingMenu,
@@ -14,16 +18,16 @@ import {
   investigationsAccess,
 } from '@/config/investigations';
 import { shellNavFromEnabledModules, type ShellNavItem } from '@/config/modules';
-import { isVisitingDoctorOnly } from '@/config/modules/ipd';
+import { ipdSections, isVisitingDoctorOnly } from '@/config/modules/ipd';
 import { isPharmacyOnly } from '@/config/modules/pharmacy';
 import { pharmacyNavFor } from '@/config/pharmacy-nav';
 import { radiologyMenuIsFlat, radiologyNavFor } from '@/config/radiology-nav';
 import { RADIOLOGY_HOME_HREF } from '@/config/modules/radiology';
 import { isRadiologyOnly, RADIOLOGY_PERMISSION } from '@/config/radiology-permissions';
+import { buildSearchPages, searchSettingsGroups, searchSourcesFor } from '@/config/search';
 import {
   ADMINISTRATION_BASE_ROUTE,
   firstSectionRoute,
-  groupSettingsSections,
   SETTINGS_BASE_ROUTE,
   visibleSettingsSections,
 } from '@/config/settings-sections';
@@ -92,6 +96,12 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   if (session.permissions?.includes('opd.queue.read')) {
     navItems.push(...modules.filter((item) => item.href === '/app/opd'));
   }
+  // the order of the approved design: IPD, Investigations, Radiology, Pharmacy, any other module, then Billing
+  navItems.push(
+    ...modules
+      .filter((item) => item.href === '/app/ipd')
+      .map((item) => ({ ...item, children: ipdSections(session.permissions) })),
+  );
   if (
     hasInvestigations(
       investigationsAccess(
@@ -106,6 +116,14 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'investigations',
     });
   }
+  navItems.push(...radiologyFlatItems);
+  navItems.push(...modules.filter((item) => item.href === RADIOLOGY_HOME_HREF));
+  navItems.push(...modules.filter((item) => item.href === '/app/pharmacy'));
+  navItems.push(
+    ...modules.filter(
+      (item) => !['/app/opd', '/app/ipd', '/app/pharmacy', RADIOLOGY_HOME_HREF].includes(item.href),
+    ),
+  );
   if (
     showsBillingMenu(
       session.permissions,
@@ -116,6 +134,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       href: BILLING_HREF,
       label: staffCopy.billingArea.nav.title,
       icon: 'billing',
+      // the same list as the Billing tabs
+      children: billingTabs(
+        billingAccess(
+          session.permissions,
+          (session.enabledModules ?? []).map((m) => m.code),
+        ),
+      ).map((tab) => ({ href: billingTabHref(tab), label: staffCopy.billingArea.tabs[tab]! })),
     });
   }
   // without the Billing module the OPD refund requests keep a menu entry of their own
@@ -131,8 +156,6 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       icon: 'refunds',
     });
   }
-  navItems.push(...radiologyFlatItems);
-  navItems.push(...modules.filter((item) => item.href !== '/app/opd'));
   if (
     ['user.read', 'role.read', 'opd.doctors.read'].some((p) => session.permissions?.includes(p))
   ) {
@@ -146,6 +169,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       match: ADMINISTRATION_BASE_ROUTE,
       label: staffCopy.nav.administration,
       icon: 'administration',
+      children: visibleSettingsSections(session.permissions, {
+        area: 'administration',
+        canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+      }).map((section) => ({
+        href: section.route,
+        label: staffCopy.settings.sections[section.copyKey],
+      })),
     });
   }
   // The activity log: the Super Admin and the Admin (the permission the system roles hold)
@@ -172,18 +202,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
         RADIOLOGY_PERMISSION.import,
       ].some((p) => session.permissions?.includes(p)))
   ) {
-    navItems.push({
-      // Settings has no landing page either: the entry opens the first section this person may use
-      href:
-        firstSectionRoute(session.permissions, {
-          area: 'settings',
-          canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
-          enabledModules: (session.enabledModules ?? []).map((m) => m.code),
-        }) ?? SETTINGS_BASE_ROUTE,
-      match: SETTINGS_BASE_ROUTE,
-      label: staffCopy.nav.settings,
-      icon: 'settings',
-    });
+    // one entry: it opens the hub of the categories this person may use
+    navItems.push({ href: SETTINGS_BASE_ROUTE, label: staffCopy.nav.settings, icon: 'settings' });
   }
 
   // the Pharmacy menu of the sidebar's Pharmacy mode (the items this person may open, under their small labels)
@@ -198,18 +218,6 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       badge: i.badge,
     })),
   }));
-  const settingsGroups = groupSettingsSections(
-    visibleSettingsSections(session.permissions, {
-      canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
-      enabledModules: (session.enabledModules ?? []).map((m) => m.code),
-    }),
-  ).map((g) => ({
-    label: staffCopy.settings.groups[g.group],
-    items: g.sections.map((section) => ({
-      href: section.route,
-      label: staffCopy.settings.sections[section.copyKey],
-    })),
-  }));
   const pharmacyOnly = isPharmacyOnly(session.permissions);
   // "← Hospital menu" only makes sense when the main menu holds more than Dashboard and Pharmacy (a Pharmacy Admin has Settings)
   const hospitalMenuHasMore = navItems.some((i) => i.href !== '/app' && i.href !== '/app/pharmacy');
@@ -219,6 +227,50 @@ export default async function StaffLayout({ children }: { children: ReactNode })
     session.permissions,
     (session.enabledModules ?? []).map((m) => m.code),
   );
+  // the search box finds only what the menus above offer, and asks only for the records this person may read
+  const enabledCodes = (session.enabledModules ?? []).map((m) => m.code);
+  const searchPages = buildSearchPages({
+    items: navItems,
+    pharmacyGroups,
+    radiologyItems: radiologyFlat ? [] : radiologyItems,
+    settingsGroups: searchSettingsGroups(session.permissions, {
+      canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
+      enabledModules: enabledCodes,
+    }),
+    investigations: investigationsAccess(session.permissions, enabledCodes),
+    profileHref: '/app/profile',
+  });
+  // The sidebar alone lists a few more things under the same rights: the pages inside Patients and
+  // Investigations, and the person's own profile at the end (the search box already offers these).
+  const investigations = investigationsAccess(session.permissions, enabledCodes);
+  const investigationPages = [
+    investigations.bill ? 'bill' : null,
+    investigations.receipts ? 'receipts' : null,
+    investigations.status ? 'status' : null,
+  ]
+    .filter((tab): tab is 'bill' | 'receipts' | 'status' => tab !== null)
+    .map((tab) => ({
+      href: tab === 'bill' ? INVESTIGATIONS_HREF : `${INVESTIGATIONS_HREF}?tab=${tab}`,
+      label: staffCopy.investigations.tabs[tab],
+    }));
+  const sidebarItems: ShellNavItem[] = [
+    ...navItems.map((item) => {
+      if (
+        item.href === '/app/patients' &&
+        session.permissions?.includes('patients.registry.write')
+      ) {
+        return {
+          ...item,
+          children: [
+            { href: '/app/patients', label: staffCopy.nav.patientRecords, ownsRecords: true },
+            { href: '/app/patients/new', label: staffCopy.pageTitles.patientRegister },
+          ],
+        };
+      }
+      return item.href === INVESTIGATIONS_HREF ? { ...item, children: investigationPages } : item;
+    }),
+    { href: '/app/profile', label: staffCopy.shell.myProfile, icon: 'profile' },
+  ];
   const hospitalTitle = session.hospitalName?.trim() || staffCopy.brand;
   const branchName = session.activeBranchName?.trim() || '—';
 
@@ -229,12 +281,11 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <AppShell
             pharmacyGroups={pharmacyGroups}
             radiologyItems={radiologyFlat ? [] : radiologyItems}
-            settingsGroups={settingsGroups}
             pharmacyOnly={pharmacyOnly && !hospitalMenuHasMore}
             brandLabel={staffCopy.brand}
             title={hospitalTitle}
             workspaceHint={branchName}
-            groups={[{ label: '', items: navItems }]}
+            groups={[{ label: '', items: sidebarItems }]}
             branchName={branchName}
             activeBranchId={session.activeBranchId}
             canSwitchBranch={session.canSwitchBranch === true}
@@ -246,6 +297,13 @@ export default async function StaffLayout({ children }: { children: ReactNode })
             userId={session.id}
             photoVersion={session.photoVersion ?? null}
             photoKind="HOSPITAL"
+            search={
+              <GlobalSearch
+                pages={searchPages}
+                sources={searchSourcesFor(session.permissions, enabledCodes)}
+                scopeKey={session.activeBranchId}
+              />
+            }
           >
             {children}
           </AppShell>

@@ -6,6 +6,7 @@ import { PreviousVisits } from '@/components/opd/previous-visits';
 import { ReportReviewContext } from '@/components/opd/report-review-context';
 import { EmptyState } from '@/components/states/empty-state';
 import { SkeletonBlock } from '@/components/states/skeletons';
+import { Panel } from '@/components/ui/panel';
 import { opdWebConfig } from '@/config/opd';
 import { staffCopy } from '@/config/staff-copy';
 import { requirePermission } from '@/lib/auth/guards';
@@ -81,25 +82,40 @@ export default async function ConsultPage({ params }: { params: Promise<{ id: st
         },
       }}
       backHref={QUEUE_PATH}
+      canReadVitals={!!vitals && vitals.status === 'ok'}
+      canViewPatient={permissions.includes('patients.registry.read')}
+      context={
+        consult.data.visit.visitType === 'REPORT_REVIEW' && consult.data.visit.previousVisitId ? (
+          <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
+            <ReportReviewContext
+              patientId={consult.data.visit.patient.id}
+              previousVisitId={consult.data.visit.previousVisitId}
+              canReadScanReports={canReadScanReports}
+              canSeeConsultation={
+                permissions.includes('opd.prints.clinical') ||
+                permissions.includes('patients.history.view_all')
+              }
+            />
+          </Suspense>
+        ) : undefined
+      }
+      scans={
+        canReadScanReports ? (
+          <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
+            <VisitScansSection
+              visitId={id}
+              empty={
+                <div className="consult-scans-empty">
+                  <Panel title={copy.consult.scansTitle} className="consult-panel">
+                    <EmptyState compact title={copy.consult.scansEmpty} />
+                  </Panel>
+                </div>
+              }
+            />
+          </Suspense>
+        ) : undefined
+      }
     >
-      {consult.data.visit.visitType === 'REPORT_REVIEW' && consult.data.visit.previousVisitId ? (
-        <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
-          <ReportReviewContext
-            patientId={consult.data.visit.patient.id}
-            previousVisitId={consult.data.visit.previousVisitId}
-            canReadScanReports={canReadScanReports}
-            canSeeConsultation={
-              permissions.includes('opd.prints.clinical') ||
-              permissions.includes('patients.history.view_all')
-            }
-          />
-        </Suspense>
-      ) : null}
-      {canReadScanReports ? (
-        <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
-          <VisitScansSection visitId={id} />
-        </Suspense>
-      ) : null}
       {/* Streams in after the screen: it never slows the first paint. */}
       <Suspense fallback={<SkeletonBlock className="skeleton-row" />}>
         <PreviousVisits

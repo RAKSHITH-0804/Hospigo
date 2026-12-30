@@ -173,6 +173,8 @@ export function Menu({
 export type MenuAction = {
   id: string;
   label: string;
+  /** A small drawing before the words. */
+  icon?: ReactNode;
   /** A link (for example a download). */
   href?: string;
   /** Or something to do when chosen. */
@@ -188,11 +190,13 @@ export function ActionMenu({
   actions,
   icon,
   disabled,
+  variant,
 }: {
   label: string;
   actions: readonly MenuAction[];
   icon?: ReactNode;
   disabled?: boolean;
+  variant?: 'outline';
 }) {
   return (
     <Menu
@@ -201,7 +205,7 @@ export function ActionMenu({
       panelClassName="action-menu-popup"
       focusFirst={false}
       trigger={(props) => (
-        <Button type="button" disabled={disabled} {...props}>
+        <Button type="button" variant={variant} disabled={disabled} {...props}>
           {icon}
           {label}
           <ChevronDown aria-hidden="true" />
@@ -222,6 +226,7 @@ export function ActionMenu({
               className="action-menu-item"
               onClick={choose}
             >
+              {action.icon}
               {action.label}
             </a>
           ) : (
@@ -232,6 +237,7 @@ export function ActionMenu({
               className={cn('action-menu-item')}
               onClick={choose}
             >
+              {action.icon}
               {action.label}
             </button>
           );

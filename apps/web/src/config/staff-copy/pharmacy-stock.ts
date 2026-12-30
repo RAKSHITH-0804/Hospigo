@@ -3,6 +3,8 @@ export const pharmacyStockCopy = {
   title: 'Stock',
   description: 'What is on the shelf of this branch, the batches, and the goods received.',
   viewLabel: 'Show',
+  itemsTitle: 'Stock items',
+  receiptsTitle: 'Goods receipts',
   views: { shelf: 'On the shelf', batches: 'Batches', receipts: 'Receipts' } as Record<
     string,
     string

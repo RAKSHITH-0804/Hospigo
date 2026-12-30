@@ -5,6 +5,8 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
+import { TableFooter } from '@/components/ui/table-footer';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
@@ -84,6 +86,7 @@ export function RefundRequestsList({
   canDecide,
   currentUserId,
   title = copy.title,
+  embedded,
 }: {
   data: RefundListResponse;
   filter: RefundFilter;
@@ -92,14 +95,21 @@ export function RefundRequestsList({
   currentUserId: string | null;
   /** The heading where the list is one section among others. */
   title?: string;
+  /** One panel of another page: no page header of its own. */
+  embedded?: boolean;
 }) {
   const columns: DataTableColumn<RefundRequestView>[] = [
-    { id: 'when', header: copy.colRequested, cell: (r) => formatDateOnly(r.requestedAt) },
+    {
+      id: 'when',
+      header: copy.colRequested,
+      nowrap: true,
+      cell: (r) => formatDateOnly(r.requestedAt),
+    },
     {
       id: 'patient',
       header: copy.colPatient,
       cell: (r) => (
-        <div className="flex flex-col">
+        <div className="billing-nowrap flex flex-col">
           <span className="type-label-strong">{r.visit.patient.name}</span>
           <span className="type-small text-muted-foreground">
             {r.visit.patient.uhid}
@@ -143,7 +153,7 @@ export function RefundRequestsList({
         ]
       : []),
     { id: 'reason', header: copy.colReason, cell: (r) => r.reason },
-    { id: 'by', header: copy.colAskedBy, cell: (r) => r.requestedBy.name },
+    { id: 'by', header: copy.colAskedBy, nowrap: true, cell: (r) => r.requestedBy.name },
     {
       id: 'status',
       header: copy.colStatus,
@@ -168,22 +178,16 @@ export function RefundRequestsList({
   const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const linkClass = cn(buttonVariants({ variant: 'outline' }), 'touch-target');
 
-  return (
-    <div className="section-stack content-container-inner">
-      <PageHeader
-        title={title}
-        description={canDecide ? copy.descriptionDecide : copy.descriptionRead}
-      />
-      <nav aria-label={copy.filterLabel} className="flex flex-wrap gap-[var(--space-2)]">
+  const description = canDecide ? copy.descriptionDecide : copy.descriptionRead;
+  const body = (
+    <>
+      <nav aria-label={copy.filterLabel} className="kit-filters billing-status-tabs">
         {FILTERS.map((f) => (
           <Link
             key={f.id}
             href={hrefFor(f.id, 1)}
             aria-current={filter === f.id ? 'page' : undefined}
-            className={cn(
-              buttonVariants({ variant: filter === f.id ? 'default' : 'outline' }),
-              'touch-target',
-            )}
+            className="kit-filter"
           >
             {f.label}
           </Link>
@@ -200,12 +204,12 @@ export function RefundRequestsList({
             stacksBelow="medium"
             stackOnPhone
           />
-          <div className="flex flex-wrap items-center justify-between gap-[var(--space-3)]">
-            <p className="type-small text-muted-foreground">
-              {fill(tabsCopy.pageOf, { page: data.page, totalPages })}
-              <span className="mx-[var(--space-2)]">·</span>
-              {fill(tabsCopy.totalLabel, { total: data.total })}
-            </p>
+          <TableFooter
+            summary={`${fill(tabsCopy.pageOf, { page: data.page, totalPages })} · ${fill(
+              tabsCopy.totalLabel,
+              { total: data.total },
+            )}`}
+          >
             <div className="flex gap-[var(--space-2)]">
               {data.page > 1 ? (
                 <Link href={hrefFor(filter, data.page - 1)} className={linkClass} rel="prev">
@@ -218,9 +222,25 @@ export function RefundRequestsList({
                 </Link>
               ) : null}
             </div>
-          </div>
+          </TableFooter>
         </>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <Panel table title={title} hint={description} className="billing-list">
+        {body}
+      </Panel>
+    );
+  }
+  return (
+    <div className="section-stack content-container-inner">
+      <PageHeader title={title} description={description} />
+      <Panel table className="billing-list">
+        {body}
+      </Panel>
     </div>
   );
 }

@@ -197,7 +197,7 @@ export function BillingProfilePanel({
       <p className="type-small text-muted-foreground">{copy.profile.hint}</p>
       {current ? (
         <p>
-          <Badge variant={answer.effectiveProfileId === current.id ? 'navy' : 'neutral'}>
+          <Badge variant={answer.effectiveProfileId === current.id ? 'info' : 'neutral'}>
             {answer.effectiveProfileId === current.id
               ? copy.profile.usedHere
               : copy.profile.notUsedHere}
@@ -309,6 +309,9 @@ export function BillingProfilePanel({
               {copy.profile.preview}
             </Button>
           ) : null}
+          <Button type="button" variant="outline" disabled={busy} onClick={() => pick(scope)}>
+            {staffCopy.kit.cancel}
+          </Button>
           <Button type="submit" disabled={busy}>
             {busy ? copy.saving : copy.profile.saveProfile}
           </Button>

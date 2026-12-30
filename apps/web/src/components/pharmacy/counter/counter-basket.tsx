@@ -1,11 +1,12 @@
 'use client';
 
-import { Trash2 } from 'lucide-react';
+import { Pill, Trash2 } from 'lucide-react';
 import { CounterBatchPicker } from '@/components/pharmacy/counter/counter-batch-picker';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
+import { EmptyState } from '@/components/states/empty-state';
 import { formatPaise } from '@/config/money';
 import { formatDate } from '@/lib/format-datetime';
 import { staffCopy } from '@/config/staff-copy';
@@ -50,9 +51,9 @@ export function CounterBasket({
 
   if (lines.length === 0) {
     return (
-      <p className="type-small text-muted-foreground" data-testid="pb-basket-empty">
-        {copy.empty}
-      </p>
+      <div data-testid="pb-basket-empty">
+        <EmptyState compact icon={<Pill />} title={copy.empty} />
+      </div>
     );
   }
 
@@ -106,7 +107,6 @@ export function CounterBasket({
                 </div>
                 <SelectField
                   label={copy.unit}
-                  hideLabel
                   aria-label={`${copy.unit} ${l.medicine.name}`}
                   value={l.unit}
                   onChange={(e) => patch(l.key, { unit: e.target.value as UnitLevel })}
@@ -119,7 +119,6 @@ export function CounterBasket({
                 </SelectField>
                 <InputField
                   label={copy.quantity}
-                  hideLabel
                   aria-label={`${copy.quantity} ${l.medicine.name}`}
                   inputMode="numeric"
                   value={l.quantity}

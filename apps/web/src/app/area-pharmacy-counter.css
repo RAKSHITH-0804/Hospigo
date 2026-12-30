@@ -1,0 +1,634 @@
+/* pharmacy: the counter, the dashboard and the selling lists and dialogs, laid out as the approved design.
+   Semantic tokens only. */
+
+/* ================================================================== Counter */
+.pb-desk > fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pb-desk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8125rem;
+  min-width: 0;
+}
+/* two columns: medicines beside the money, the customer in a row of its own below them */
+@container workspace (width > 44.0625rem) and (width <= 63.75rem) {
+  .ui-workspace.pb-desk > .pb-desk-customer {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  .ui-workspace.pb-desk > .pb-counter-side {
+    grid-column: auto;
+  }
+}
+.pb-desk .pb-panel {
+  gap: 0.75rem;
+  padding: 0.9375rem;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+.pb-desk .type-section-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.pb-desk-customer .ui-segmented {
+  width: 100%;
+}
+
+/* the customer fields: dark labels, one even gap between them */
+.pb-desk-customer .field-shell-label {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.pb-desk-customer .form-grid > .field-shell {
+  padding-bottom: 0.5rem;
+}
+.pb-desk-customer .form-grid + .form-grid {
+  margin-top: -0.5rem;
+}
+.pb-desk-main .kit-search-input {
+  background: var(--surface-2);
+}
+
+/* medicines found: rows inside the panel, not a list floating over the page */
+.pb-desk-main .pb-results {
+  position: static;
+  max-height: var(--size-pb-results-max);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.pb-desk-main .pb-results > li {
+  border-bottom: var(--border-width) solid var(--row-divider);
+}
+.pb-desk-main .pb-result {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 0.125rem 0.625rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.25rem;
+}
+.pb-result-icon {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+}
+.pb-desk-main .pb-result-name {
+  grid-column: 2;
+  font-size: 0.8125rem;
+}
+.pb-desk-main .pb-result-meta {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 0.71875rem;
+}
+.pb-desk-main .pb-result-badges {
+  grid-column: 2;
+  grid-row: 3;
+}
+.pb-result-add {
+  display: inline-flex;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.875rem;
+  padding: 0.25rem 0.625rem;
+  border: var(--border-width) solid var(--button-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.pb-result-add svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.pb-result[aria-disabled='true'] .pb-result-add {
+  visibility: hidden;
+}
+
+/* the sale items */
+.pb-items {
+  container: pb-items / inline-size;
+}
+@container pb-items (width < 46rem) {
+  .pb-items .pb-lines-head {
+    display: none;
+  }
+  .pb-items .pb-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .pb-items .pb-line-name {
+    flex-basis: calc(100% - 3.5rem);
+  }
+  .pb-items .pb-line > button {
+    order: 1;
+    margin-left: auto;
+  }
+  .pb-items .pb-line > div:not(.pb-line-name),
+  .pb-items .pb-line > .pb-num {
+    order: 2;
+  }
+  .pb-items .pb-line .field-shell-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
+/* the money: one card with the totals, the payment and the two buttons */
+.pb-billcard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9375rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.pb-desk .pb-billcard .pb-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.pb-billcard fieldset .pb-panel {
+  padding-top: 0.75rem;
+  border-top: var(--border-width) solid var(--border);
+}
+.pb-billcard .pb-totals .pb-sum {
+  gap: 0;
+}
+.pb-billcard .pb-totals .pb-sum > div {
+  padding-block: 0.375rem;
+  border-bottom: var(--border-width) solid var(--row-divider);
+  font-size: 0.8125rem;
+}
+.pb-billcard .pb-totals .pb-sum > .pb-grand {
+  align-items: center;
+  margin-top: 0.5rem;
+  padding: 0.75rem 0.6875rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+  font-size: 0.875rem;
+}
+.pb-billcard .pb-totals .pb-grand dd {
+  font-size: 1.125rem;
+  white-space: nowrap;
+}
+.pb-billcard .pb-pay-rows {
+  gap: 0.5rem;
+}
+.pb-billcard .pb-pay-amount {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 6.75rem) auto;
+  align-items: center;
+}
+@media (width < 40rem) {
+  .pb-billcard .pb-pay-amount {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 9rem) auto;
+  }
+}
+.pb-billcard .pb-pay-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-top: 0;
+}
+.pb-billcard .pb-pay-label svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.pb-billcard .pb-pay-amount > button {
+  min-width: 2.75rem;
+  padding-inline: 0.25rem;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.75rem;
+}
+.pb-desk-actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6875rem;
+  padding-top: 0.75rem;
+  border-top: var(--border-width) solid var(--border);
+}
+.pb-desk-actions > button {
+  white-space: normal;
+}
+
+/* the register dialog: plain fields under the medicine name, no box around them */
+[data-testid='pb-register'] .pb-register-block {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+}
+[data-testid='pb-register'] .field-shell-label {
+  font-weight: 600;
+}
+
+@media (width < 40rem) {
+  [data-testid='pb-register'] .pb-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ================================================================ Dashboard */
+.pd-hub .ui-tile {
+  justify-content: center;
+}
+.pd-panel {
+  gap: 0.75rem;
+}
+.pd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 0.8125rem;
+}
+.pd-grid:empty {
+  display: none;
+}
+.pd-list {
+  overflow: hidden;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.pd-list-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5625rem 0.625rem;
+  background: var(--table-header);
+  color: var(--muted-foreground);
+  font-size: 0.725rem;
+  font-weight: 650;
+}
+.pd-list .pd-rows .pd-row {
+  padding: 0.5rem 0.625rem;
+  border-top: var(--border-width) solid var(--row-divider);
+}
+.pd-list p {
+  overflow-wrap: anywhere;
+}
+.pd-panel .ui-action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.pd-panel .ui-action-text small {
+  color: var(--muted-foreground);
+  font-size: 0.71875rem;
+}
+.pd-panel .pd-bars {
+  height: 10.3125rem;
+}
+.pd-panel .pd-bar-fill,
+.pd-panel .pd-bar-fill.is-today {
+  border-radius: 0.1875rem 0.1875rem 0 0;
+  background: var(--primary);
+}
+.pd-panel .pd-bar-fill {
+  opacity: 0.82;
+}
+.pd-panel .pd-bar-fill.is-today {
+  opacity: 1;
+}
+.pd-setup-card {
+  padding: 0.9375rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+
+/* ================================================================ Dashboard */
+.pd-hub .ui-tile {
+  justify-content: center;
+}
+.pd-panel {
+  gap: 0.75rem;
+}
+.pd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 0.8125rem;
+}
+.pd-grid:empty {
+  display: none;
+}
+.pd-list {
+  overflow: hidden;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+}
+.pd-list-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5625rem 0.625rem;
+  background: var(--table-header);
+  color: var(--muted-foreground);
+  font-size: 0.725rem;
+  font-weight: 650;
+}
+.pd-list .pd-rows .pd-row {
+  padding: 0.5rem 0.625rem;
+  border-top: var(--border-width) solid var(--row-divider);
+}
+.pd-list p {
+  overflow-wrap: anywhere;
+}
+.pd-panel .ui-action-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.pd-panel .ui-action-text small {
+  color: var(--muted-foreground);
+  font-size: 0.71875rem;
+}
+.pd-panel .pd-bars {
+  height: 10.3125rem;
+}
+.pd-panel .pd-bar-fill,
+.pd-panel .pd-bar-fill.is-today {
+  border-radius: 0.1875rem 0.1875rem 0 0;
+  background: var(--primary);
+}
+.pd-panel .pd-bar-fill {
+  opacity: 0.82;
+}
+.pd-panel .pd-bar-fill.is-today {
+  opacity: 1;
+}
+.pd-setup-card {
+  padding: 0.9375rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+
+/* ==================================================== Prescriptions (inbox) */
+.rx-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.rx-tools > :first-child {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.rx-tools > .ui-segmented {
+  flex: 0 1 auto;
+}
+.rx-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.8125rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+.rx-summary-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.rx-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.625rem;
+  margin: 0;
+}
+.rx-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rx-line-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* ===================================== Bills, returns, customers, dues lists */
+.ph-tools > .ph-type {
+  flex: 0 1 10rem;
+}
+.ph-tools > .kit-choice {
+  flex: none;
+}
+@media (width < 40rem) {
+  .ph-tools > .ph-type {
+    flex: 1 1 100%;
+  }
+}
+
+/* the dues of one customer: the total in a tinted box, bills and receipts as ruled rows */
+.pb-owed {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 0.8125rem;
+  border-radius: var(--radius-control);
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+  font-weight: 600;
+}
+.pb-boxed-list {
+  margin: 0;
+  padding: 0;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  list-style: none;
+  font-size: 0.8125rem;
+}
+.pb-boxed-list > li {
+  padding: 0.5rem 0.625rem;
+  overflow-wrap: anywhere;
+}
+.pb-boxed-list > li + li {
+  border-top: var(--border-width) solid var(--row-divider);
+}
+.pb-boxed-list a {
+  color: var(--primary);
+  font-weight: 650;
+}
+
+/* =========================================================== Return of items */
+.pb-return-card {
+  gap: 0.875rem;
+  padding: 0.9375rem;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+.pb-return-card .pb-return-head {
+  padding: 0.5625rem 0.625rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--table-header);
+  font-size: 0.725rem;
+  font-weight: 650;
+}
+.pb-return-card .pb-return-lines .pb-line-wrap {
+  padding-inline: 0.625rem;
+}
+
+.rx-tools > .ui-segmented > button {
+  white-space: nowrap;
+}
+
+/* the bill in its window: the total in a tinted box, as at the counter */
+[data-testid='pb-bill-detail'] .pb-grand {
+  align-items: center;
+  padding: 0.75rem 0.6875rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+  font-size: 0.875rem;
+}
+[data-testid='pb-bill-detail'] .pb-grand dd {
+  font-size: 1.125rem;
+}
+
+/* ===================================== Print pages: the paper on screen only */
+@media screen {
+  .pb-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.9375rem;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    box-shadow: var(--shadow-panel);
+  }
+  .pb-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .pb-preview > .pb-bill,
+  .pb-preview > .pb-bill-text {
+    max-width: 100%;
+    margin-inline: auto;
+  }
+  .pb-rx-print .print-paper-wrap > * {
+    margin-inline: auto;
+  }
+}
+
+/* the refund boxes are for amounts: not stretched across the page */
+[data-testid='pb-refund'] .pb-pay-rows {
+  max-width: 32rem;
+}
+@media screen {
+  .pb-rx-print .print-paper-wrap {
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    box-shadow: var(--shadow-panel);
+  }
+}
+
+/* the bill is made: one panel of its facts, as wide as a form card reads well */
+.pb-done.pb-panel {
+  width: 100%;
+  max-width: 35.625rem;
+  padding: 0.9375rem;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-panel);
+}
+.pb-done .pb-sum > div {
+  padding-block: 0.375rem;
+  border-bottom: var(--border-width) solid var(--row-divider);
+}
+
+/* a phone: unit and quantity on one row, the figures on the next */
+@container pb-items (width < 30rem) {
+  .pb-items .pb-line::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+  }
+  .pb-items .pb-line > .pb-num {
+    order: 3;
+    text-align: left;
+  }
+}
+
+/* a phone: the search and filters of these two lists take their own lines under the heading */
+@media (width < 40rem) {
+  [data-testid='pb-customers'] .ph-tools,
+  [data-testid='pb-returns'] .ph-tools {
+    flex-basis: 100%;
+  }
+  .modal-foot > [data-testid^='pb-print-'] {
+    height: auto;
+    min-height: 2.75rem;
+    white-space: normal;
+  }
+}
+
+/* A prescription preview on a narrow screen is scaled as a whole, so no line is cut off. Paper is unchanged. */
+@media screen and (width < 52rem) {
+  .pb-rx-print .print-paper-wrap {
+    container-type: inline-size;
+  }
+
+  .pb-rx-print .print-sheet {
+    zoom: min(1, tan(atan2(100cqw, var(--sheet-width))));
+  }
+}
+
+/* Columns side by side: the money column ends inside the window and its buttons stay at its foot */
+@media (width >= 80rem) {
+  .pb-desk .pb-counter-side {
+    max-height: calc(100vh - 12.5rem);
+  }
+
+  .pb-desk .pb-desk-actions {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: 0.5rem;
+    background: var(--card);
+  }
+}
+
+/* Below that the money column follows the others, so it must not float over them */
+@media (64rem <= width < 80rem) {
+  .pb-desk .pb-counter-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* the change to give scrolls clear of the buttons that stay at the foot of the money column */
+.pb-change {
+  scroll-margin-block-end: 5rem;
+}

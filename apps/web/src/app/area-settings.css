@@ -1,0 +1,249 @@
+/* settings screens: area styles of the design system. Semantic tokens only. */
+
+/* Hub: one tile per category. */
+.settings-hub {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.375rem), 1fr));
+  gap: 0.5625rem;
+  padding: 0.6875rem;
+}
+.settings-hub-card {
+  display: flex;
+  min-width: 0;
+  min-height: 4.3125rem;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+}
+.settings-hub-card:hover,
+.settings-hub-card:focus-visible {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: inset 0 calc(-1 * 0.1875rem) 0 var(--primary);
+}
+.settings-hub-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.3125rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-control);
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+}
+.settings-hub-icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.settings-hub-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.settings-hub-text small {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+
+/* Workspace: the category's navigation beside the page. */
+.settings-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+  min-width: 0;
+}
+.settings-workspace .settings-content {
+  max-width: none;
+}
+/* the breadcrumb already says where the page is */
+.settings-workspace .page-eyebrow {
+  display: none;
+}
+/* in Settings the parents of the breadcrumb are links in the link colour */
+.kit-breadcrumb:has(~ .settings-workspace) a {
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.settings-page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.settings-local {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-3);
+}
+.settings-local-field {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.settings-local-field label {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.settings-local-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--size-touch);
+  padding-inline: 0.625rem;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+}
+.settings-local-links {
+  display: none;
+}
+.settings-local-link {
+  display: flex;
+  min-height: var(--size-touch);
+  align-items: center;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+.settings-local-link:hover {
+  background: var(--muted);
+}
+.settings-local-link[aria-current='page'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: inset var(--sp-1) 0 0 var(--primary);
+  font-weight: 700;
+}
+@media (width >= 64rem) {
+  .settings-workspace {
+    grid-template-columns: var(--size-settings-nav) minmax(0, 1fr);
+  }
+  .settings-local {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-local-links {
+    display: grid;
+    gap: var(--sp-1);
+    padding-block-start: var(--sp-3);
+    border-top: var(--border-width) solid var(--border);
+  }
+  .settings-local-page {
+    display: none;
+  }
+}
+
+/* one tone per category, as in the approved hub */
+.settings-hub-card[data-tone='clinical'] .settings-hub-icon {
+  background: var(--tone-teal-bg);
+  color: var(--tone-teal-fg);
+}
+.settings-hub-card[data-tone='billing'] .settings-hub-icon {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-fg);
+}
+.settings-hub-card[data-tone='printing'] .settings-hub-icon {
+  background: var(--tone-violet-bg);
+  color: var(--tone-violet-fg);
+}
+.settings-hub-card[data-tone='pharmacy'] .settings-hub-icon {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-fg);
+}
+.settings-hub-card[data-tone='radiology'] .settings-hub-icon {
+  background: var(--tone-rose-bg);
+  color: var(--tone-rose-fg);
+}
+
+/* a page with no header action keeps no empty row */
+.settings-page-head .page-header-actions:empty {
+  display: none;
+}
+
+/* settings tables: Edit is a blue text button */
+.settings-card .ui-table .settings-row-link {
+  border-color: transparent;
+  background: transparent;
+  color: var(--primary);
+}
+
+/* two cards side by side, each its own panel (patient numbers) */
+.settings-card:has(> .settings-panels) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.settings-card > .settings-panels > * {
+  min-width: 0;
+  margin: 0;
+  padding: 0.9375rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+
+@media (width < 40rem) {
+  /* phones: the two selectors stack, and the help button is an icon beside the title */
+  .settings-local {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page-header.settings-page-head {
+    flex-wrap: wrap;
+  }
+  .page-header.settings-page-head .page-header-main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .page-header.settings-page-head .page-header-actions {
+    display: contents;
+  }
+  .settings-page-head .settings-help-toggle {
+    flex: none;
+    min-width: var(--size-touch);
+    min-height: var(--size-touch);
+  }
+  /* the icon alone is shown; the words still name the button */
+  .settings-page-head .settings-help-label {
+    font-size: 0;
+  }
+  /* the page's own action takes the row under the title */
+  .settings-page-head .page-header-actions > :not(.settings-help-toggle) {
+    flex: 1 1 100%;
+  }
+}
+
+/* registration fields: where the columns fold, each tick box says what it is */
+.settings-check-text {
+  display: none;
+}
+@media (width < 30rem) {
+  .settings-check-text {
+    display: inline;
+    font-size: var(--font-size-small);
+    text-align: start;
+  }
+  .settings-row .settings-check {
+    justify-self: start;
+    min-width: var(--size-touch);
+    min-height: var(--size-touch);
+  }
+  .settings-row-head {
+    position: absolute;
+    width: 0.0625rem;
+    height: 0.0625rem;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

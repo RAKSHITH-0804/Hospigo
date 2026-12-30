@@ -1,10 +1,12 @@
 'use client';
 
+import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useBedChange } from '@/components/ipd/bed-dialogs';
 import { CancelApprovals } from '@/components/ipd/cancel-approvals';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
+import { EmptyState } from '@/components/states/empty-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +15,10 @@ import { InputField } from '@/components/ui/field';
 import { refusalOf, type FieldErrors } from '@/components/ui/field-errors';
 import { Modal } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
 import { StatCard } from '@/components/ui/stat-card';
+import { StatRow } from '@/components/ui/stat-row';
+import { TwoLine } from '@/components/ui/two-line';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -23,19 +28,21 @@ import type { CancelList, DecidedRefund, RefundList, WaitingRefund } from '@/lib
 import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor, type PatientsApiError } from '@/lib/patients/client';
 
-/** The patient and the IP number, linked to the patient file for who may open it. */
+/** The patient, and under the name the IP number: a link to the patient file for who may open it. */
 function Who({ request, link }: { request: DecidedRefund; link: boolean }) {
   return (
-    <>
-      <strong className="type-label-strong">{request.patientName}</strong>{' '}
-      {link ? (
-        <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
-          {request.ipNumber}
-        </Link>
-      ) : (
-        <span>{request.ipNumber}</span>
-      )}
-    </>
+    <TwoLine
+      primary={request.patientName}
+      secondary={
+        link ? (
+          <Link href={`/app/ipd/admissions/${request.admissionId}`} className="underline">
+            {request.ipNumber}
+          </Link>
+        ) : (
+          request.ipNumber
+        )
+      }
+    />
   );
 }
 
@@ -134,12 +141,12 @@ function ApproveDialog({
             setNote(e.target.value);
           }}
         />
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : copy.approve}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.approve}
           </Button>
         </div>
       </form>
@@ -192,16 +199,35 @@ function DeclineDialog({
             setNote(e.target.value);
           }}
         />
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : copy.decline}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.decline}
           </Button>
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** A part of the refunds: its own card, or a sub-heading inside the one panel of another page. */
+function Block({
+  embedded,
+  title,
+  children,
+}: {
+  embedded?: boolean;
+  title: string;
+  children: ReactNode;
+}) {
+  if (!embedded) return <IpdCard title={title}>{children}</IpdCard>;
+  return (
+    <div className="billing-subsection">
+      <h3 className="type-label-strong">{title}</h3>
+      {children}
+    </div>
   );
 }
 
@@ -217,6 +243,7 @@ export function ApprovalsScreen({
   cancellations = null,
   title,
   description,
+  embedded,
 }: {
   initial: RefundList | null;
   initialErrorCode: string | null;
@@ -229,6 +256,8 @@ export function ApprovalsScreen({
   /** Other words for the heading, where the refunds are one section of another page. */
   title?: string;
   description?: string;
+  /** One section of another page: a section heading in place of the page header. */
+  embedded?: boolean;
 }) {
   const copy = staffCopy.ipd.approvals;
   const [list, setList] = useState(initial);
@@ -247,15 +276,14 @@ export function ApprovalsScreen({
   }
 
   const picked = dialog ? list?.waiting.find((r) => r.id === dialog.id) : undefined;
+  const heading = title ?? copy.title;
+  const lead = [description ?? copy.description, refunds ? copy.refundNote : '']
+    .filter(Boolean)
+    .join(' ');
 
-  return (
-    <div className="section-stack">
-      <PageHeader
-        title={title ?? copy.title}
-        description={[description ?? copy.description, refunds ? copy.refundNote : '']
-          .filter(Boolean)
-          .join(' ')}
-      />
+  const body = (
+    <>
+      {embedded ? null : <PageHeader title={heading} description={lead} />}
       {cancellations ? (
         <CancelApprovals
           initial={cancellations.initial}
@@ -270,12 +298,27 @@ export function ApprovalsScreen({
         )
       ) : (
         <>
-          <div className="stat-grid">
-            <StatCard label={copy.waiting} value={list.counts.waiting} />
-            <StatCard label={copy.approvedThisMonth} value={list.counts.approvedThisMonth} />
-            <StatCard label={copy.declinedThisMonth} value={list.counts.rejectedThisMonth} />
-          </div>
-          <IpdCard title={copy.requests}>
+          <StatRow>
+            <StatCard
+              tone="amber"
+              icon={<Clock />}
+              label={copy.waiting}
+              value={list.counts.waiting}
+            />
+            <StatCard
+              tone="green"
+              icon={<CheckCircle2 />}
+              label={copy.approvedThisMonth}
+              value={list.counts.approvedThisMonth}
+            />
+            <StatCard
+              tone="rose"
+              icon={<XCircle />}
+              label={copy.declinedThisMonth}
+              value={list.counts.rejectedThisMonth}
+            />
+          </StatRow>
+          <Block embedded={embedded} title={copy.requests}>
             {list.counts.waiting > list.waiting.length ? (
               <p className="type-small text-muted-foreground">
                 {fill(copy.firstWaiting, {
@@ -285,7 +328,7 @@ export function ApprovalsScreen({
               </p>
             ) : null}
             {list.waiting.length === 0 ? (
-              <p className="type-label">{copy.none}</p>
+              <EmptyState compact title={copy.none} />
             ) : (
               <DataTable<WaitingRefund>
                 ariaLabel={copy.requests}
@@ -330,6 +373,7 @@ export function ApprovalsScreen({
                           <Button
                             type="button"
                             size="sm"
+                            variant="success"
                             onClick={() => setDialog({ kind: 'approve', id: r.id })}
                           >
                             {copy.approve}
@@ -337,7 +381,7 @@ export function ApprovalsScreen({
                           <Button
                             type="button"
                             size="sm"
-                            variant="outline"
+                            variant="danger"
                             onClick={() => setDialog({ kind: 'decline', id: r.id })}
                           >
                             {copy.decline}
@@ -348,15 +392,15 @@ export function ApprovalsScreen({
                 ]}
               />
             )}
-          </IpdCard>
-          <IpdCard title={copy.decidedTitle}>
+          </Block>
+          <Block embedded={embedded} title={copy.decidedTitle}>
             {list.moreDecided ? (
               <p className="type-small text-muted-foreground">
                 {fill(copy.latestOnly, { n: String(list.decided.length) })}
               </p>
             ) : null}
             {list.decided.length === 0 ? (
-              <p className="type-label">{copy.noneDecided}</p>
+              <EmptyState compact title={copy.noneDecided} />
             ) : (
               <DataTable<DecidedRefund>
                 ariaLabel={copy.decidedTitle}
@@ -402,7 +446,7 @@ export function ApprovalsScreen({
                 ]}
               />
             )}
-          </IpdCard>
+          </Block>
         </>
       )}
       {dialog?.kind === 'approve' && picked ? (
@@ -419,6 +463,13 @@ export function ApprovalsScreen({
           onDone={() => void reload()}
         />
       ) : null}
-    </div>
+    </>
+  );
+  return embedded ? (
+    <Panel table title={heading} hint={lead} className="billing-list">
+      {body}
+    </Panel>
+  ) : (
+    <div className="section-stack">{body}</div>
   );
 }

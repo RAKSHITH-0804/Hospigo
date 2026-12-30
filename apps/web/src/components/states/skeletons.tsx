@@ -16,7 +16,14 @@ export function PageSkeleton({ children }: { children?: ReactNode }) {
       aria-label={staffCopy.loadingPage}
       className="flex flex-col gap-[var(--space-3)]"
     >
-      <SkeletonBlock className="skeleton-title" />
+      {/* the shape of the page header: icon tile, title, one line under it */}
+      <div className="skeleton-head">
+        <SkeletonBlock className="skeleton-icon" />
+        <div>
+          <SkeletonBlock className="skeleton-title" />
+          <SkeletonBlock className="skeleton-line" />
+        </div>
+      </div>
       {children}
     </div>
   );

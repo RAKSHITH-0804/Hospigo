@@ -1,12 +1,10 @@
 import Link from 'next/link';
-import { buttonVariants } from '@/components/ui/button';
 import {
   INVESTIGATIONS_HREF,
   type InvestigationsAccess,
   type InvestigationsTab,
 } from '@/config/investigations';
 import { staffCopy } from '@/config/staff-copy';
-import { cn } from '@/lib/utils';
 
 const copy = staffCopy.investigations.tabs;
 
@@ -32,10 +30,7 @@ export function InvestigationsTabs({
     return null;
   }
   return (
-    <nav
-      aria-label={copy.label}
-      className="flex flex-wrap gap-[var(--space-2)] pb-[var(--space-3)]"
-    >
+    <nav aria-label={copy.label} className="investigations-tabs">
       {items.map((item) => (
         <Link
           key={item.tab}
@@ -43,10 +38,7 @@ export function InvestigationsTabs({
             item.tab === 'bill' ? INVESTIGATIONS_HREF : `${INVESTIGATIONS_HREF}?tab=${item.tab}`
           }
           aria-current={active === item.tab ? 'page' : undefined}
-          className={cn(
-            buttonVariants({ variant: active === item.tab ? 'default' : 'outline' }),
-            'touch-target',
-          )}
+          className="investigations-tab touch-target"
         >
           {item.label}
         </Link>

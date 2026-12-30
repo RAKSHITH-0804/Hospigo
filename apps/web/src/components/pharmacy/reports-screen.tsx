@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { DayCollectionReport } from '@/components/pharmacy/day-collection-report';
 import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { EmptyState } from '@/components/states/empty-state';
 import { InputField, SelectField } from '@/components/ui/field';
 import { Pagination } from '@/components/ui/pagination';
 import { formatPaise } from '@/config/money';
@@ -13,6 +14,7 @@ import { dayInZone, formatDate, formatDateAndTime, hospitalTimeZone } from '@/li
 import { billingGet, billingUrl } from '@/lib/pharmacy/billing-api';
 import { billingErrorMessage } from '@/lib/pharmacy/billing-errors';
 import { gstText } from '@/lib/pharmacy/billing-format';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.billing.reports;
 const paging = staffCopy.pagination;
@@ -345,143 +347,129 @@ export function ReportsScreen({
   if (report === 'day-collection') {
     return (
       <section className="section-stack" data-testid="pb-reports">
-        <div className="pb-filters">{picker}</div>
-        <DayCollectionReport branchName={branchName} />
+        <DayCollectionReport branchName={branchName} picker={picker} />
       </section>
     );
   }
 
   return (
-    <section className="section-stack" aria-labelledby="pb-reports-title" data-testid="pb-reports">
-      <div>
-        <h2 id="pb-reports-title" className="type-section-title">
-          {copy.title}
-        </h2>
-        <p className="type-small text-muted-foreground">{copy.hint}</p>
-      </div>
-      <div className="pb-filters">
-        <SelectField
-          label={copy.reportLabel}
-          value={report}
-          onChange={(e) => {
-            setReport(e.target.value);
-            setPage(1);
-          }}
-          data-testid="pb-report-select"
-        >
-          {names.map((k) => (
-            <option key={k} value={k}>
-              {copy.names[k]}
-            </option>
-          ))}
-        </SelectField>
-        {def.needsDays ? (
-          <>
-            <InputField
-              label={copy.from}
-              type="date"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-                setPage(1);
-              }}
-              data-testid="pb-report-from"
-            />
-            <InputField
-              label={copy.to}
-              type="date"
-              value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
-                setPage(1);
-              }}
-              data-testid="pb-report-to"
-            />
-          </>
-        ) : null}
-        {report === 'gst-summary' ? (
-          <div className="flex items-end">
-            <a
-              href={`${billingUrl('reports/gst-summary/export', { from, to })}`}
-              className={buttonVariants({ variant: 'outline' })}
-              download
-              data-testid="pb-gst-excel"
-            >
-              {copy.excel}
-            </a>
-          </div>
-        ) : null}
-      </div>
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {daily.length > 1 ? (
-        <div data-testid="pb-chart">
-          <p className="type-label">{copy.chart.title}</p>
-          <div className="pb-bars" role="img" aria-label={copy.chart.title}>
-            {[...daily].reverse().map((d) => (
-              <div
-                key={String(d.day)}
-                className="pb-bar"
-                style={{
-                  height: `${Math.round((Math.max(0, Number(d.netPaise ?? 0)) / maxNet) * 100)}%`,
+    <Panel
+      title={copy.names[report] ?? copy.title}
+      hint={copy.hint}
+      table
+      testId="pb-reports"
+      action={
+        report === 'gst-summary' ? (
+          <a
+            href={`${billingUrl('reports/gst-summary/export', { from, to })}`}
+            className={buttonVariants({ variant: 'outline' })}
+            download
+            data-testid="pb-gst-excel"
+          >
+            {copy.excel}
+          </a>
+        ) : undefined
+      }
+    >
+      <div className="ph-panel-body">
+        <div className="ph-toolbar">
+          {picker}
+          {def.needsDays ? (
+            <>
+              <InputField
+                label={copy.from}
+                type="date"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  setPage(1);
                 }}
-                title={copy.chart.bar
-                  .replace('{day}', formatDate(String(d.day)))
-                  .replace('{amount}', formatPaise(Number(d.netPaise ?? 0)))}
+                data-testid="pb-report-from"
               />
-            ))}
+              <InputField
+                label={copy.to}
+                type="date"
+                value={to}
+                onChange={(e) => {
+                  setTo(e.target.value);
+                  setPage(1);
+                }}
+                data-testid="pb-report-to"
+              />
+            </>
+          ) : null}
+        </div>
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {daily.length > 1 ? (
+          <div data-testid="pb-chart">
+            <p className="type-label">{copy.chart.title}</p>
+            <div className="pb-bars" role="img" aria-label={copy.chart.title}>
+              {[...daily].reverse().map((d) => (
+                <div
+                  key={String(d.day)}
+                  className="pb-bar"
+                  style={{
+                    height: `${Math.round((Math.max(0, Number(d.netPaise ?? 0)) / maxNet) * 100)}%`,
+                  }}
+                  title={copy.chart.bar
+                    .replace('{day}', formatDate(String(d.day)))
+                    .replace('{amount}', formatPaise(Number(d.netPaise ?? 0)))}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      ) : null}
-      {report === 'stock-value' && data?.negative && data.negative.medicines > 0 ? (
-        <Alert tone="warning">
-          <span data-testid="pb-report-negative">
-            {data.negative.medicines === 1
-              ? copy.stock.negativeOne
-              : copy.stock.negativeMany.replace('{n}', String(data.negative.medicines))}
-          </span>
-        </Alert>
-      ) : null}
-      {data && data.items.length === 0 ? (
-        <p className="type-small text-muted-foreground" data-testid="pb-report-empty">
-          {copy.empty}
-        </p>
-      ) : data ? (
-        <DataTable
-          columns={columns}
-          rows={data.items.map((r, i) => ({ ...r, id: rowKey(r, i) }))}
-          ariaLabel={copy.names[report]}
-          stackOnPhone
-        />
-      ) : null}
-      {totalsRow && data && data.items.length > 0 ? (
-        <div
-          className="pb-report-totals"
-          data-testid="pb-report-totals"
-          aria-label={copy.totalsRow}
-        >
-          <span className="type-label">{copy.totalsRow}</span>
-          {def.columns.map((c, i) =>
-            c.total ? (
-              <span key={c.id} className="pb-chip" data-tone="blue">
-                {c.header}: {String(totalsRow[i] ?? '')}
-              </span>
-            ) : null,
-          )}
-        </div>
-      ) : null}
-      {def.paged ? (
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          total={data?.total ?? 0}
-          previousLabel={paging.previous}
-          nextLabel={paging.next}
-          pageOfLabel={paging.pageOf}
-          totalLabel={paging.total}
-          onPrevious={() => setPage((p) => Math.max(1, p - 1))}
-          onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
-        />
-      ) : null}
-    </section>
+        ) : null}
+        {report === 'stock-value' && data?.negative && data.negative.medicines > 0 ? (
+          <Alert tone="warning">
+            <span data-testid="pb-report-negative">
+              {data.negative.medicines === 1
+                ? copy.stock.negativeOne
+                : copy.stock.negativeMany.replace('{n}', String(data.negative.medicines))}
+            </span>
+          </Alert>
+        ) : null}
+        {data && data.items.length === 0 ? (
+          <div data-testid="pb-report-empty">
+            <EmptyState title={copy.empty} />
+          </div>
+        ) : data ? (
+          <DataTable
+            columns={columns}
+            rows={data.items.map((r, i) => ({ ...r, id: rowKey(r, i) }))}
+            ariaLabel={copy.names[report]}
+            stackOnPhone
+          />
+        ) : null}
+        {totalsRow && data && data.items.length > 0 ? (
+          <div
+            className="pb-report-totals"
+            data-testid="pb-report-totals"
+            aria-label={copy.totalsRow}
+          >
+            <span className="type-label">{copy.totalsRow}</span>
+            {def.columns.map((c, i) =>
+              c.total ? (
+                <span key={c.id} className="pb-chip" data-tone="blue">
+                  {c.header}: {String(totalsRow[i] ?? '')}
+                </span>
+              ) : null,
+            )}
+          </div>
+        ) : null}
+        {def.paged && data?.total ? (
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={data?.total ?? 0}
+            previousLabel={paging.previous}
+            nextLabel={paging.next}
+            pageOfLabel={paging.pageOf}
+            totalLabel={paging.total}
+            onPrevious={() => setPage((p) => Math.max(1, p - 1))}
+            onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+          />
+        ) : null}
+      </div>
+    </Panel>
   );
 }

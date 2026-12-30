@@ -8,6 +8,9 @@ export const printPaths = {
   admissionSlip: (admissionId: string) =>
     `/print/ipd/admissions/${encodeURIComponent(admissionId)}/slip`,
   depositReceipt: (receiptId: string) => `/print/ipd/receipts/${encodeURIComponent(receiptId)}`,
+  /** Every deposit and refund of one admission, with the totals. */
+  moneyStatement: (admissionId: string) =>
+    `/print/ipd/admissions/${encodeURIComponent(admissionId)}/money`,
   fileLabel: (patientId: string) => `/print/patients/${encodeURIComponent(patientId)}/card`,
   feeReceipt: (visitId: string) => `/print/opd/visits/${encodeURIComponent(visitId)}/receipt`,
   testsReceipt: (visitId: string, billId: string) =>
@@ -65,9 +68,12 @@ export function printDirect(path: string): Promise<DirectPrintResult> {
           finish({ ok: false }, 0);
           return;
         }
+        // the hidden frame takes the keyboard while it prints; it is given back, or Escape and Tab would be lost
+        const before = document.activeElement;
         try {
           frame.contentWindow?.focus();
           frame.contentWindow?.print();
+          if (before instanceof HTMLElement) before.focus({ preventScroll: true });
           finish({ ok: true }, directPrintConfig.removeAfterMs);
         } catch {
           finish({ ok: false }, 0);

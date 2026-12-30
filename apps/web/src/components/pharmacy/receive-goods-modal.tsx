@@ -162,12 +162,32 @@ export function ReceiveGoodsModal({
   };
 
   return (
-    <Modal title={copy.title} onClose={onClose} form>
-      <form className="section-stack" noValidate onSubmit={(event) => void onSubmit(event)}>
+    <Modal
+      wide
+      title={copy.title}
+      onClose={onClose}
+      form
+      footer={
+        <>
+          <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
+            {copy.cancel}
+          </Button>
+          <Button type="submit" form="ph-receive-form" disabled={saving} className="touch-target">
+            {saving ? copy.saving : copy.save}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="ph-receive-form"
+        className="section-stack"
+        noValidate
+        onSubmit={(event) => void onSubmit(event)}
+      >
         <p className="type-small text-muted-foreground">{copy.intro}</p>
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <fieldset disabled={saving} className="section-stack">
-          <div className="form-grid">
+          <div className="form-grid ph-receive-head">
             {supplier ? (
               <div className="flex flex-col gap-[var(--space-1)]">
                 <span className="type-label">{copy.supplier}</span>
@@ -271,15 +291,6 @@ export function ReceiveGoodsModal({
               {copy.total}: {formatPaise(preview.totalPaise)}
             </p>
           ) : null}
-        </div>
-
-        <div className="settings-actions">
-          <Button type="submit" disabled={saving} className="touch-target">
-            {saving ? copy.saving : copy.save}
-          </Button>
-          <Button type="button" variant="outline" disabled={saving} onClick={onClose}>
-            {copy.cancel}
-          </Button>
         </div>
       </form>
     </Modal>

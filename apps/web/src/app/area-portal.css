@@ -1,0 +1,135 @@
+/* portal screens: area styles of the design system. Semantic tokens only. */
+
+/* Sign-in and password pages (design: one card, navy brand half and form half). */
+.login-page.auth-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--size-touch) + 1rem) 0.6875rem 1.25rem;
+}
+.auth-page > .theme-toggle {
+  position: absolute;
+  inset-block-start: 0.6875rem;
+  inset-inline-end: 0.6875rem;
+}
+.auth-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: 68rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+}
+.login-brand-panel.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.9375rem;
+  padding: 1.25rem;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  overflow-wrap: anywhere;
+}
+.auth-headline {
+  font-size: 1.4rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.auth-line {
+  font-size: var(--font-size-label);
+}
+.auth-form-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.9375rem;
+  min-width: 0;
+  padding: 1.25rem;
+}
+.auth-title {
+  font-size: 1.5rem;
+  font-weight: 720;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.auth-hint {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-label);
+}
+.auth-form.login-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.125rem), 1fr));
+  align-items: start;
+  gap: 0.875rem;
+}
+.auth-form.auth-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth-form > .auth-full {
+  grid-column: 1 / -1;
+}
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.auth-actions > [data-slot='button'] {
+  flex: 1 1 8rem;
+}
+.auth-resend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.auth-foot {
+  font-size: var(--font-size-label);
+  text-align: center;
+}
+@media (width >= 44rem) {
+  .login-page.auth-page {
+    justify-content: center;
+    padding-inline: 1.25rem;
+  }
+  .auth-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    min-height: 25.3125rem;
+  }
+  .login-brand-panel.auth-brand {
+    padding: 2.8125rem;
+    border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+  }
+  .auth-headline {
+    font-size: 1.8125rem;
+  }
+  .auth-form-side {
+    padding: 2.8125rem;
+  }
+  .auth-title {
+    font-size: 1.8125rem;
+  }
+}
+
+/* Patient home and page not found: header and panel straight on the page, not inside a card. */
+.public-frame-card:has(.portal-page) {
+  max-width: 72rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.portal-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9375rem;
+}
+/* Printing: the page around the sheet is white paper too, not the grey canvas of the screen. */
+@media print {
+  html:root,
+  html:root body {
+    background: var(--paper);
+  }
+}

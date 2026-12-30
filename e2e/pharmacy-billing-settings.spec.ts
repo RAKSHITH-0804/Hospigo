@@ -60,6 +60,12 @@ test.describe('Settings > Pharmacy', () => {
       .locator('nav.shell-nav')
       .getByRole('link', { name: copy.nav.settings, exact: true })
       .click();
+    // Settings opens the category hub; its Pharmacy card leads to the Pharmacy pages
+    await expect(page).toHaveURL(/\/app\/settings$/);
+    await page
+      .getByRole('navigation', { name: copy.settings.hubAria })
+      .getByRole('link', { name: new RegExp(`^${copy.settings.categories.pharmacy}`) })
+      .click();
     await expect(page).toHaveURL(/\/app\/settings\/pharmacy-profile/);
     await close();
   });

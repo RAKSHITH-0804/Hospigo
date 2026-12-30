@@ -30,10 +30,11 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   return (
-    <Modal title={title} onClose={onCancel} narrow>
-      <div className="flex flex-col gap-[var(--sp-4)]">
-        {children ? <div className="type-label">{children}</div> : null}
-        <div className="flex flex-wrap justify-end gap-[var(--sp-2)]">
+    <Modal
+      title={title}
+      onClose={onCancel}
+      footer={
+        <>
           <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
             {cancelLabel}
           </Button>
@@ -46,8 +47,10 @@ export function ConfirmDialog({
           >
             {confirmLabel}
           </Button>
-        </div>
-      </div>
+        </>
+      }
+    >
+      {children ? <div className="type-label">{children}</div> : null}
     </Modal>
   );
 }

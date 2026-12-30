@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { BranchesPanel } from '@/components/admin/branches-panel';
@@ -10,11 +11,12 @@ import { OneTimePassword } from '@/components/admin/one-time-password';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { DataTable } from '@/components/ui/data-table';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
 import { PageHeader } from '@/components/ui/page-header';
-import { StatCard } from '@/components/ui/stat-card';
+import { Panel } from '@/components/ui/panel';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
+import { DetailsList, Workspace } from '@/components/ui/workspace';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateTime } from '@/lib/format-datetime';
 import {
@@ -35,7 +37,9 @@ import { fill } from '@/lib/opd/clinical-format';
 import { HospitalTermsTable } from '@/components/admin/hospital-terms-table';
 import { HqDataUpload } from '@/components/admin/hq-data-upload';
 import { HqSection } from '@/components/admin/hq-section';
+import { statusEntry } from '@/lib/status/status-map';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
+import { cn } from '@/lib/utils';
 
 const copy = staffCopy.admin.hq;
 const consoleCopy = staffCopy.admin.console;
@@ -51,34 +55,63 @@ const TAB_LABEL: Record<Tab, string> = {
   users: copy.tabSuperAdmin,
 };
 
-function Overview({ counts }: { counts: HqCounts | null }) {
-  if (!counts) {
-    return <p className="type-small text-muted-foreground">{copy.countsHint}</p>;
-  }
-  const cells: Array<[string, string | number]> = [
-    [copy.visitsToday, counts.visitsToday],
-    [copy.visits7d, counts.visits7d],
-    [copy.visits30d, counts.visits30d],
-    [copy.activeUsers, counts.activeUsers30d],
-    [
-      copy.lastActivity,
-      counts.lastActivity ? formatDateTime(counts.lastActivity) : copy.noActivity,
-    ],
+/** The hospital's facts (with the counts HQ may see) beside its modules and branches. */
+function Overview({
+  hospital,
+  catalog,
+  counts,
+  onOpen,
+}: {
+  hospital: IndigoHospitalRow;
+  catalog: IndigoOverview['moduleCatalog'];
+  counts: HqCounts | null;
+  onOpen: (tab: Tab) => void;
+}) {
+  const rows = [
+    { label: copy.colCode, value: hospital.code },
+    { label: copy.colName, value: hospital.name },
+    { label: copy.tabBranches, value: hospital.branches.length },
+    {
+      label: copy.colStatus,
+      value: statusEntry('hospital', hospital.status)?.label ?? hospital.status,
+    },
+    ...(counts
+      ? [
+          { label: copy.visitsToday, value: counts.visitsToday },
+          { label: copy.visits7d, value: counts.visits7d },
+          { label: copy.visits30d, value: counts.visits30d },
+          { label: copy.activeUsers, value: counts.activeUsers30d },
+          {
+            label: copy.lastActivity,
+            value: counts.lastActivity ? formatDateTime(counts.lastActivity) : copy.noActivity,
+          },
+        ]
+      : []),
   ];
   return (
-    <div className="flex flex-col gap-[var(--sp-3)]">
-      <div className="stat-grid stat-grid-row">
-        {cells.map(([label, value]) => (
-          <StatCard
-            key={label}
-            label={label}
-            value={value}
-            className={typeof value === 'string' ? 'kit-stat-note' : undefined}
-          />
-        ))}
-      </div>
-      <p className="type-small text-muted-foreground">{copy.countsHint}</p>
-    </div>
+    <Workspace layout="details">
+      <Panel title={copy.tabOverview}>
+        <DetailsList rows={rows} />
+        <p className="type-small text-muted-foreground hq-panel-note">{copy.countsHint}</p>
+      </Panel>
+      <Panel title={consoleCopy.modulesHeading}>
+        <div className="hq-chips">
+          {hospital.modules.map((code) => (
+            <Badge key={code} variant="info">
+              {catalog.find((m) => m.code === code)?.name ?? code}
+            </Badge>
+          ))}
+        </div>
+        <div className="hq-panel-actions">
+          <Button type="button" variant="outline" onClick={() => onOpen('modules')}>
+            {copy.tabModules}
+          </Button>
+          <Button type="button" variant="outline" onClick={() => onOpen('branches')}>
+            {copy.tabBranches}
+          </Button>
+        </div>
+      </Panel>
+    </Workspace>
   );
 }
 
@@ -155,11 +188,11 @@ function PrintTab({
 
   return (
     <HqSection title={copy.tabPrint} description={copy.printHint}>
-      <div className="grid gap-[var(--space-3)] md:grid-cols-2">
+      <div className="hq-print-grid">
         {docTypes.map((docType) => {
           const options = library.templates.filter((t) => t.docType === docType && !t.retired);
           return (
-            <div key={docType} className="hq-card">
+            <div key={docType} className="hq-print-cell">
               <SelectField
                 label={`${labels[docType] ?? docType} · ${copy.printWhole}`}
                 value={choice[docType] ?? ''}
@@ -191,7 +224,7 @@ function PrintTab({
             </div>
           );
         })}
-        <div className="hq-card">
+        <div className="hq-print-cell">
           <SelectField
             label={copy.printLogo}
             value={logoId}
@@ -447,12 +480,24 @@ export function HqHospital({
   return (
     <div className="section-stack content-container-inner">
       <PageHeader
+        className="admin-crumb-head"
         title={live.name}
-        description={`${live.code} · ${fill(consoleCopy.status, { status: live.status })}`}
+        description={`${live.code} · ${fill(consoleCopy.status, {
+          status: statusEntry('hospital', live.status)?.label ?? live.status,
+        })}`}
         breadcrumbs={[
           { label: staffCopy.hqUi.home.hospitalsHeading, href: '/admin' },
           { label: live.name },
         ]}
+        actions={
+          <Link
+            href="/admin"
+            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            {copy.back}
+          </Link>
+        }
       />
       <Tabs
         idBase="hq"
@@ -460,7 +505,15 @@ export function HqHospital({
         onChange={(value) => openTab(value as Tab)}
         items={TABS.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
       />
-      {panel('overview', <Overview counts={counts} />)}
+      {panel(
+        'overview',
+        <Overview
+          hospital={live}
+          catalog={overview.moduleCatalog}
+          counts={counts}
+          onOpen={openTab}
+        />,
+      )}
       {panel(
         'branches',
         <BranchesPanel
@@ -491,8 +544,12 @@ export function HqHospital({
               }))
             }
           />
-          {can('hq.modules') && can('hq.onboard') ? <StarterButton hospitalId={live.id} /> : null}
-          {can('hq.modules') ? <WhatsappSenderBlock hospitalId={live.id} /> : null}
+          {can('hq.modules') ? (
+            <div className="hq-module-blocks">
+              {can('hq.onboard') ? <StarterButton hospitalId={live.id} /> : null}
+              <WhatsappSenderBlock hospitalId={live.id} />
+            </div>
+          ) : null}
         </div>,
       )}
       {panel(

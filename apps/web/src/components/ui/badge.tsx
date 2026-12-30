@@ -12,16 +12,18 @@ const VARIANT_CLASS: Record<BadgeVariant, string> = {
   navy: 'bg-[var(--badge-navy)] text-[var(--badge-navy-foreground)]',
 };
 
+/** A status chip: a small dot in the chip's own ink before the word (`dot={false}` for a plain label). */
 export const Badge = forwardRef<
   HTMLSpanElement,
-  HTMLAttributes<HTMLSpanElement> & { variant?: BadgeVariant }
->(function Badge({ className, variant = 'neutral', ...props }, ref) {
+  HTMLAttributes<HTMLSpanElement> & { variant?: BadgeVariant; dot?: boolean }
+>(function Badge({ className, variant = 'neutral', dot = true, ...props }, ref) {
   return (
     <span
       ref={ref}
       data-slot="badge"
+      data-dot={dot || undefined}
       className={cn(
-        'inline-flex items-center whitespace-nowrap rounded-full px-[var(--space-3)] py-[var(--space-1)] type-small font-medium',
+        'inline-flex items-center whitespace-nowrap',
         VARIANT_CLASS[variant],
         className,
       )}

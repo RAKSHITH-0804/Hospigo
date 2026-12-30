@@ -14,5 +14,5 @@ export default async function LoginLayout({ children }: { children: ReactNode })
   if (session?.mustChangePassword) {
     redirect('/change-password');
   }
-  return <div className="viewport-fill bg-background">{children}</div>;
+  return <div className="bg-background">{children}</div>;
 }

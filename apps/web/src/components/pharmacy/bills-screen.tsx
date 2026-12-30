@@ -1,7 +1,9 @@
 'use client';
 
+import { Printer, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -10,6 +12,7 @@ import { InputField, SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
+import { TwoLine } from '@/components/ui/two-line';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDate, formatDateAndTime } from '@/lib/format-datetime';
@@ -20,6 +23,7 @@ import { billPrintHref } from '@/lib/pharmacy/billing-links';
 import type { Paged } from '@/lib/pharmacy/billing-types';
 import type { SaleRow, SaleView } from '@/lib/pharmacy/bills-types';
 import { oneIfOne } from '@/lib/pharmacy/plural';
+import { useDeepLink } from '@/lib/search/use-deep-link';
 
 const copy = staffCopy.pharmacy.billing.bills;
 const paging = staffCopy.pagination;
@@ -27,8 +31,8 @@ const status = staffCopy.pharmacy.billing.paymentStatus;
 const kinds = staffCopy.pharmacy.billing.saleKind;
 
 const STATUS_VARIANT: Record<string, BadgeVariant> = {
-  PAID: 'navy',
-  PART_PAID: 'info',
+  PAID: 'success',
+  PART_PAID: 'warning',
   UNPAID: 'neutral',
 };
 
@@ -56,6 +60,10 @@ export function BillsScreen({
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const first = useRef(true);
+  // a bill chosen in the top bar search opens here (the id goes into the address of the read, so it is checked)
+  useDeepLink('bill', (id) => {
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) setOpenId(id);
+  });
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -111,7 +119,7 @@ export function BillsScreen({
       cell: (r) => (
         <button
           type="button"
-          className="type-label text-primary underline-offset-4 hover:underline"
+          className="ui-name-link"
           onClick={() => setOpenId(r.id)}
           data-testid="pb-bill-open"
         >
@@ -161,17 +169,44 @@ export function BillsScreen({
         </Badge>
       ),
     },
+    {
+      id: 'action',
+      header: copy.columns.action,
+      cell: (r) => (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-haspopup="dialog"
+          aria-label={`${copy.open} ${r.saleNumber}`}
+          onClick={() => setOpenId(r.id)}
+        >
+          {copy.open}
+        </Button>
+      ),
+    },
   ];
 
   return (
-    <section className="section-stack" aria-labelledby="pb-bills-title" data-testid="pb-bills">
-      <div>
-        <h2 id="pb-bills-title" className="type-section-title visually-hidden">
+    <section className="ph-panel-body" aria-labelledby="pb-bills-title" data-testid="pb-bills">
+      <div className="ui-panel-head" title={mineOnly ? copy.mineHint : copy.hint}>
+        <CardHeading id="pb-bills-title" className="ui-panel-title">
           {mineOnly ? copy.mineTitle : copy.title}
-        </h2>
-        <p className="type-small text-muted-foreground">{mineOnly ? copy.mineHint : copy.hint}</p>
+        </CardHeading>
+        <p className="sr-only">{mineOnly ? copy.mineHint : copy.hint}</p>
       </div>
-      <div className="pb-filters">
+      <FilterTabs
+        label={copy.filters.status}
+        value={pay}
+        onChange={(v) => reset(() => setPay(v))}
+        items={[
+          { value: '', label: copy.filters.statusAll },
+          { value: 'PAID', label: status.PAID! },
+          { value: 'PART_PAID', label: status.PART_PAID! },
+          { value: 'UNPAID', label: status.UNPAID! },
+        ]}
+      />
+      <div className="ph-toolbar">
         <InputField
           label={copy.filters.from}
           type="date"
@@ -202,17 +237,6 @@ export function BillsScreen({
             <option value="DEPARTMENT_SUPPLY">{kinds.DEPARTMENT_SUPPLY}</option>
           </SelectField>
         )}
-        <FilterTabs
-          label={copy.filters.status}
-          value={pay}
-          onChange={(v) => reset(() => setPay(v))}
-          items={[
-            { value: '', label: copy.filters.statusAll },
-            { value: 'PAID', label: status.PAID! },
-            { value: 'PART_PAID', label: status.PART_PAID! },
-            { value: 'UNPAID', label: status.UNPAID! },
-          ]}
-        />
         {filtered ? (
           <div className="flex items-end">
             <Button
@@ -250,7 +274,7 @@ export function BillsScreen({
         onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
       />
       {openId ? (
-        <BillModal id={openId} canReturn={canReturn} onClose={() => setOpenId(null)} />
+        <BillModal key={openId} id={openId} canReturn={canReturn} onClose={() => setOpenId(null)} />
       ) : null}
     </section>
   );
@@ -280,9 +304,43 @@ function BillModal({
 
   return (
     <Modal
+      wide
       title={bill ? d.title.replace('{number}', bill.saleNumber) : copy.title}
       onClose={onClose}
       form
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {d.close}
+          </Button>
+          {bill && canReturn ? (
+            <Link
+              href={`/app/pharmacy/returns/new?sale=${encodeURIComponent(bill.id)}`}
+              className={buttonVariants({ variant: 'outline' })}
+              data-testid="pb-return-bill"
+            >
+              <RotateCcw aria-hidden="true" />
+              {d.returnBill}
+            </Link>
+          ) : null}
+          {bill
+            ? (['TEXT', 'BILL'] as const).map((layout) => (
+                <Link
+                  key={layout}
+                  href={`${billPrintHref(bill.id)}?layout=${layout}`}
+                  target="_blank"
+                  className={buttonVariants({
+                    variant: layout === 'BILL' ? 'default' : 'outline',
+                  })}
+                  data-testid={`pb-print-${layout}`}
+                >
+                  <Printer aria-hidden="true" />
+                  {d.print} {layout === 'BILL' ? d.printBill : d.printText}
+                </Link>
+              ))
+            : null}
+        </>
+      }
     >
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {!bill ? null : (
@@ -311,52 +369,69 @@ function BillModal({
             ) : null}
           </dl>
           <h3 className="type-label">{d.lines}</h3>
-          <ul className="pb-lines">
-            {bill.lines.map((l) => (
-              <li key={l.lineNo} className="pb-line-wrap">
-                <div className="pb-line">
-                  <div className="pb-line-name">
-                    <span className="font-medium">{l.medicineName}</span>
-                    <span className="type-small text-muted-foreground">
-                      {d.batch} {l.batchNumber} · {d.expiry} {formatDate(l.expiryDate)}
-                    </span>
-                    {l.returnedUnits > 0 ? (
-                      <span className="type-small">
-                        {oneIfOne(
-                          d.returned.replace('{n}', String(l.returnedUnits)),
-                          l.returnedUnits,
-                        )}
-                      </span>
-                    ) : null}
-                    {l.priceChanged && l.priceChangeReason ? (
-                      <span className="type-small">
-                        {d.priceChanged.replace('{reason}', l.priceChangeReason)}
-                      </span>
-                    ) : null}
-                    {l.discountPaise > 0 ? (
-                      <span className="type-small">
-                        {d.discount
-                          .replace('{amount}', formatPaise(l.discountPaise))
-                          .replace('{reason}', l.discountReason ?? '')}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="pb-num" data-label={d.quantity}>
-                    {unitText(l.unit, l.quantity)}
-                  </span>
-                  <span className="pb-num" data-label={d.rate}>
-                    {formatPaise(l.unitRatePaise)}
-                  </span>
-                  <span className="pb-num" data-label={d.gst}>
-                    {l.gstRateBp === null ? '' : gstText(l.gstRateBp)}
-                  </span>
-                  <span className="pb-num font-medium" data-label={d.amount}>
-                    {formatPaise(l.lineTotalPaise)}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <DataTable
+            ariaLabel={d.lines}
+            stackOnPhone
+            stacksBelow="tight"
+            rows={bill.lines.map((l) => ({ ...l, id: String(l.lineNo) }))}
+            columns={[
+              {
+                id: 'medicine',
+                header: d.medicine,
+                cell: (l) => (
+                  <TwoLine
+                    primary={l.medicineName}
+                    secondary={
+                      <>
+                        <span className="block">
+                          {d.batch} {l.batchNumber} · {d.expiry} {formatDate(l.expiryDate)}
+                        </span>
+                        {l.returnedUnits > 0 ? (
+                          <span className="block">
+                            {oneIfOne(
+                              d.returned.replace('{n}', String(l.returnedUnits)),
+                              l.returnedUnits,
+                            )}
+                          </span>
+                        ) : null}
+                        {l.priceChanged && l.priceChangeReason ? (
+                          <span className="block">
+                            {d.priceChanged.replace('{reason}', l.priceChangeReason)}
+                          </span>
+                        ) : null}
+                        {l.discountPaise > 0 ? (
+                          <span className="block">
+                            {d.discount
+                              .replace('{amount}', formatPaise(l.discountPaise))
+                              .replace('{reason}', l.discountReason ?? '')}
+                          </span>
+                        ) : null}
+                      </>
+                    }
+                  />
+                ),
+              },
+              { id: 'quantity', header: d.quantity, cell: (l) => unitText(l.unit, l.quantity) },
+              {
+                id: 'rate',
+                align: 'end',
+                header: d.rate,
+                cell: (l) => formatPaise(l.unitRatePaise),
+              },
+              {
+                id: 'gst',
+                align: 'end',
+                header: d.gst,
+                cell: (l) => (l.gstRateBp === null ? '' : gstText(l.gstRateBp)),
+              },
+              {
+                id: 'amount',
+                align: 'end',
+                header: d.amount,
+                cell: (l) => <strong>{formatPaise(l.lineTotalPaise)}</strong>,
+              },
+            ]}
+          />
           <h3 className="type-label">{d.payments}</h3>
           {bill.payments.length === 0 ? (
             <p className="type-small text-muted-foreground">{d.noPayments}</p>
@@ -416,31 +491,6 @@ function BillModal({
               </div>
             ) : null}
           </dl>
-          <div className="flex flex-wrap items-center gap-[var(--sp-3)]">
-            {(['BILL', 'TEXT'] as const).map((layout) => (
-              <Link
-                key={layout}
-                href={`${billPrintHref(bill.id)}?layout=${layout}`}
-                target="_blank"
-                className={buttonVariants({ variant: layout === 'BILL' ? 'default' : 'outline' })}
-                data-testid={`pb-print-${layout}`}
-              >
-                {d.print} {layout === 'BILL' ? d.printBill : d.printText}
-              </Link>
-            ))}
-            {canReturn ? (
-              <Link
-                href={`/app/pharmacy/returns/new?sale=${encodeURIComponent(bill.id)}`}
-                className={buttonVariants({ variant: 'outline' })}
-                data-testid="pb-return-bill"
-              >
-                {d.returnBill}
-              </Link>
-            ) : null}
-            <Button type="button" variant="outline" onClick={onClose}>
-              {d.close}
-            </Button>
-          </div>
         </div>
       )}
     </Modal>

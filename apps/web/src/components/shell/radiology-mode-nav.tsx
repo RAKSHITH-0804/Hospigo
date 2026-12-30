@@ -1,6 +1,14 @@
 'use client';
 
-import { ArrowLeft, LayoutDashboard, ScanLine, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeft,
+  BarChart3,
+  ClipboardList,
+  FileText,
+  LayoutGrid,
+  ScanLine,
+  type LucideIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -18,8 +26,11 @@ export type RadiologyNavEntry = {
 
 /** One small icon per item, used by the icon-only sidebar and in front of each label. */
 const ICONS: Record<string, LucideIcon> = {
-  dashboard: LayoutDashboard,
+  dashboard: LayoutGrid,
   orders: ScanLine,
+  worklist: ClipboardList,
+  reports: FileText,
+  totals: BarChart3,
 };
 
 /**

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { GlobalSearch } from '@/components/search/global-search';
 import { AppShell } from '@/components/shell/app-shell';
+import { buildSearchPages } from '@/config/search';
 import { staffCopy } from '@/config/staff-copy';
 import { requireKind } from '@/lib/auth/guards';
 import type { ShellNavItem } from '@/config/modules';
@@ -28,7 +30,15 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         brandLabel={staffCopy.brand}
         title={staffCopy.shell.hqWorkspaceName}
         workspaceHint={staffCopy.shell.hqWorkspaceHint}
-        groups={[{ label: '', items: nav }]}
+        groups={[
+          {
+            label: '',
+            items: [
+              ...nav,
+              { href: '/admin/profile', label: staffCopy.shell.myProfile, icon: 'profile' },
+            ],
+          },
+        ]}
         userDisplayName={session.displayName}
         userEmail={session.email}
         roleCodes={roleCodes}
@@ -37,6 +47,10 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         userId={session.id}
         photoVersion={session.photoVersion ?? null}
         photoKind="HQ"
+        // HQ pages only: no hospital record is searched from here
+        search={
+          <GlobalSearch pages={buildSearchPages({ items: nav, profileHref: '/admin/profile' })} />
+        }
       >
         {children}
       </AppShell>

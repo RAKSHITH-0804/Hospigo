@@ -129,6 +129,7 @@ export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDon
 
   return (
     <Modal
+      wide
       form
       title={fill(staffCopy.ipd.waiting.giveTitle, { name: patientName })}
       onClose={close}
@@ -146,12 +147,12 @@ export function GiveBedDialog({ admissionId, patientName, gender, onClose, onDon
           }}
           reloadKey={change.reloadKey}
         />
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : staffCopy.ipd.waiting.give}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : staffCopy.ipd.waiting.give}
           </Button>
         </div>
       </form>
@@ -227,7 +228,7 @@ export function TransferDialog({
   }
 
   return (
-    <Modal form title={copy.transferTitle} onClose={close}>
+    <Modal wide form title={copy.transferTitle} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         <p className="type-small text-muted-foreground">
           {fill(copy.transferWho, { name: patientName, ip: ipNumber })}
@@ -305,12 +306,12 @@ export function TransferDialog({
           }}
         />
         <Alert tone="warning">{fill(copy.transferNote, { date: day, bed: fromBed })}</Alert>
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : copy.move}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.move}
           </Button>
         </div>
       </form>

@@ -100,8 +100,8 @@ describe('Investigations, Scan status (read-only)', () => {
       />,
     );
     const lines = container.querySelectorAll('.scan-times .scan-times-line');
-    // the Times column and the copy under Status both show the three lines
-    expect(lines.length).toBe(6);
+    // design v1: the Times column is never hidden, so the three lines show once (no copy under Status)
+    expect(lines.length).toBe(3);
     const first = [...lines].slice(0, 3);
     expect(
       first.map((l) => l.querySelector('.ui-badge, [class*=badge], span')?.textContent),
@@ -168,5 +168,17 @@ describe('Investigations, Scan status (read-only)', () => {
   it('shows one plain message and a retry when the list cannot be loaded', () => {
     render(<ScanStatusList initial={null} initialErrorCode="UNAVAILABLE" canOpenReport />);
     expect(screen.getByRole('button')).toBeTruthy();
+  });
+
+  it('keeps the section tabs on screen when the list cannot be loaded', () => {
+    render(
+      <ScanStatusList
+        tabs={<nav aria-label="sections" />}
+        initial={null}
+        initialErrorCode="UNAVAILABLE"
+        canOpenReport
+      />,
+    );
+    expect(screen.getByRole('navigation', { name: 'sections' })).toBeTruthy();
   });
 });

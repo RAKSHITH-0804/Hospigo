@@ -57,8 +57,18 @@ jest.mock('@/components/opd/vitals-form', () => ({
   ),
 }));
 jest.mock('@/components/opd/consult-screen', () => ({
-  ConsultScreen: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => (
+  ConsultScreen: ({
+    children,
+    context,
+    scans,
+    ...props
+  }: { children?: ReactNode; context?: ReactNode; scans?: ReactNode } & Record<
+    string,
+    unknown
+  >) => (
     <div data-testid="consult" data-props={JSON.stringify(props)}>
+      {context}
+      {scans ? <div data-testid="scans-slot" /> : null}
       {children}
     </div>
   ),

@@ -68,15 +68,17 @@ export default async function PharmacyPrescriptionPrintPage({
   }
 
   return (
-    <PrintStage
-      template={template}
-      items={withExtraValues(rxPrescriptionItems({ hospitalName, data: data.data }), extraValues)}
-      // the signature is the one the doctor had when the note was completed, never a newer one
-      images={{ LOGO: logoImageId, SIGNATURE: data.data.doctor.signatureImageId }}
-      title={copy.pageTitle}
-      description={`${data.data.patient.name} · ${data.data.patient.uhid}`}
-      backHref={pharmacyTabHref('inbox')}
-      printLabel={copy.print}
-    />
+    <div className="pb-rx-print">
+      <PrintStage
+        template={template}
+        items={withExtraValues(rxPrescriptionItems({ hospitalName, data: data.data }), extraValues)}
+        // the signature is the one the doctor had when the note was completed, never a newer one
+        images={{ LOGO: logoImageId, SIGNATURE: data.data.doctor.signatureImageId }}
+        title={copy.pageTitle}
+        description={`${data.data.patient.name} · ${data.data.patient.uhid}`}
+        backHref={pharmacyTabHref('inbox')}
+        printLabel={copy.print}
+      />
+    </div>
   );
 }

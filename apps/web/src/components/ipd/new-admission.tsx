@@ -26,13 +26,14 @@ import {
 import { useRoomRates } from '@/components/ipd/room-rates';
 import { IpdCard, KeyValues } from '@/components/ipd/ipd-ui';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { factLine, whole } from '@/components/ui/facts';
 import { FieldError } from '@/components/ui/field';
 import { refusalOf, useFieldErrors } from '@/components/ui/field-errors';
 import { formatPaise, parseRupeesToPaise } from '@/config/money';
 import { PageHeader } from '@/components/ui/page-header';
 import { SearchBox } from '@/components/ui/search-box';
+import { Workspace } from '@/components/ui/workspace';
 import { staffCopy } from '@/config/staff-copy';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { hospitalTodayIso } from '@/lib/dates/calendar';
@@ -259,7 +260,12 @@ export function NewAdmissionScreen({
   }
 
   const patientLine = (p: PatientListItem) =>
-    [ageDisplay(p), genderLabel(p.gender), p.phone, p.uhid].filter(Boolean).join(' · ');
+    factLine([
+      ageDisplay(p),
+      genderLabel(p.gender),
+      p.phone ? whole(p.phone) : null,
+      whole(p.uhid),
+    ]);
   const doctor =
     form.consultantId === OUTSIDE_CHOICE
       ? form.outsideName.trim()
@@ -313,7 +319,7 @@ export function NewAdmissionScreen({
 
   const patientError = fields.errors.patient;
   return (
-    <div ref={fields.box} className="section-stack">
+    <div ref={fields.box} className="section-stack ipd-admit">
       <PageHeader
         title={copy.title}
         breadcrumbs={[
@@ -332,7 +338,7 @@ export function NewAdmissionScreen({
         }
       />
 
-      <div className="ipd-with-column">
+      <Workspace layout="admission">
         <div className="ipd-side">
           <IpdCard title={copy.patientTitle}>
             {patient ? (
@@ -363,6 +369,10 @@ export function NewAdmissionScreen({
               </>
             ) : (
               <>
+                {/* the box carries the name for a screen reader; this line is for the eye */}
+                <p className="type-label ipd-find-label" aria-hidden="true">
+                  {copy.search}
+                </p>
                 <div className="kit-toolbar">
                   <SearchBox
                     label={copy.search}
@@ -420,6 +430,7 @@ export function NewAdmissionScreen({
                   // half typed text must not stay behind when the form is emptied for another patient
                   key={formCopy}
                   label={copy.admittedAt}
+                  hint={copy.admittedAtHint}
                   withTime
                   max={hospitalTodayIso()}
                   disabled={saving}
@@ -522,7 +533,7 @@ export function NewAdmissionScreen({
           </form>
         </div>
 
-        <div className="ipd-side">
+        <div className="ipd-side ipd-admit-summary">
           <IpdCard title={copy.summaryTitle}>
             <KeyValues
               rows={[
@@ -551,12 +562,7 @@ export function NewAdmissionScreen({
                 ...(depositPaise
                   ? [[copy.summaryDeposit, formatPaise(depositPaise)] as [string, string]]
                   : []),
-                [
-                  copy.billing,
-                  <Badge key="billing" variant={form.insured ? 'info' : 'neutral'}>
-                    {form.insured ? copy.insurance : copy.selfPay}
-                  </Badge>,
-                ],
+                [copy.billing, form.insured ? copy.insurance : copy.selfPay],
               ]}
             />
             <p className="type-small text-muted-foreground">{copy.ipNote}</p>
@@ -567,7 +573,7 @@ export function NewAdmissionScreen({
             </p>
           </IpdCard>
         </div>
-      </div>
+      </Workspace>
     </div>
   );
 }

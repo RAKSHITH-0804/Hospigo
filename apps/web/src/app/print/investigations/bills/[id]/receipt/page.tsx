@@ -58,7 +58,7 @@ export default async function InvestigationReceiptPrintPage({
       <PrintStage
         bare
         template={template}
-        items={withExtraValues(investigationBillItems(data, hospitalName), extraValues)}
+        items={withExtraValues(investigationBillItems(data, hospitalName, template), extraValues)}
         images={{ LOGO: logoImageId }}
         title={staffCopy.investigations.print.title}
         printLabel={staffCopy.opd.receipt.print}

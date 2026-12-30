@@ -1,8 +1,14 @@
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 import { RefundRequestAction } from '@/components/opd/refund-request-action';
 import { EmptyState } from '@/components/states/empty-state';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
+import { PersonHeader } from '@/components/ui/person-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { statusKind } from '@/lib/opd/tests-draft';
@@ -12,6 +18,7 @@ import { printPaths } from '@/lib/print/direct-print';
 import type { OrderView, VisitTestsResponse } from '@/lib/opd/tests-types';
 import type { BillView, VisitView } from '@/lib/opd/types';
 import { formatDateOnly } from '@/lib/patients/format';
+import { cn } from '@/lib/utils';
 
 const copy = staffCopy.opd.tests.visit;
 
@@ -59,11 +66,7 @@ export function VisitTestsPanel({
       id: 'receipt',
       header: copy.print,
       cell: (b) => (
-        <DirectPrintButton
-          path={printPaths.testsReceipt(visit.id, b.id)}
-          label={copy.print}
-          linkStyle
-        />
+        <DirectPrintButton path={printPaths.testsReceipt(visit.id, b.id)} label={copy.print} icon />
       ),
     },
     ...(canRequestRefund
@@ -87,39 +90,51 @@ export function VisitTestsPanel({
   ];
 
   return (
-    <div className="section-stack content-container-inner">
+    <div className="section-stack content-container-inner opd-visit">
       <PageHeader
         title={copy.title}
-        description={`${visit.patient.name} · ${visit.patient.uhid}`}
-        backHref={patientPath}
+        actions={
+          <Link
+            href={patientPath}
+            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+          >
+            <ArrowLeft aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+            {staffCopy.opd.afterCash.backToPatient}
+          </Link>
+        }
       />
-      <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.ordersHeading}>
-        <h2 className="section-heading">{copy.ordersHeading}</h2>
+      <PersonHeader
+        id={visit.patient.id}
+        name={visit.patient.name}
+        line={whole(visit.patient.uhid)}
+      />
+      <Panel title={copy.ordersHeading} table>
         {tests.orders.length === 0 ? (
-          <EmptyState title={copy.noOrders} />
+          <EmptyState title={copy.noOrders} compact />
         ) : (
           <DataTable
             columns={orderColumns}
             rows={tests.orders}
             ariaLabel={copy.ordersHeading}
             stacksBelow="tight"
+            stackOnPhone
           />
         )}
-      </section>
+      </Panel>
       {tests.bills !== undefined ? (
-        <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.billsHeading}>
-          <h2 className="section-heading">{copy.billsHeading}</h2>
+        <Panel title={copy.billsHeading} table>
           {bills.length === 0 ? (
-            <EmptyState title={copy.noBills} />
+            <EmptyState title={copy.noBills} compact />
           ) : (
             <DataTable
               columns={billColumns}
               rows={bills}
               ariaLabel={copy.billsHeading}
               stacksBelow="tight"
+              stackOnPhone
             />
           )}
-        </section>
+        </Panel>
       ) : null}
     </div>
   );

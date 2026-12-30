@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { InkSvg } from '@/components/opd/ink-svg';
 import { PrescriptionEditor } from '@/components/opd/prescription-editor';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,7 @@ import type {
 import { rxFromView, toRxPayload, type RxDraft } from '@/lib/opd/prescription-draft';
 import type { MedicineSearchSettings } from '@/components/opd/prescription-editor';
 import { opdErrorMessageFor } from '@/lib/opd/client';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 const copy = staffCopy.opd.clinical.amend;
 
@@ -70,6 +72,8 @@ export function ConsultAmendPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const inFlight = useRef(false);
+  // pen writing chosen here is kept only on this screen until the change is saved
+  const { dialog: leaveDialog } = useUnsavedGuard(Object.keys(penDocs).length > 0);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -138,14 +142,16 @@ export function ConsultAmendPanel({
       <div className="flex flex-col gap-[var(--space-1)]">
         {doc && hasWriting(doc) ? (
           <div className="note-box">
-            <InkSvg
-              doc={doc}
-              className="note-ink"
-              ruled
-              label={fill(staffCopy.opd.clinical.consult.handwritingAlt, {
-                field: label.toLowerCase(),
-              })}
-            />
+            <div className="ink-scroll" tabIndex={0}>
+              <InkSvg
+                doc={doc}
+                className="note-ink"
+                ruled
+                label={fill(staffCopy.opd.clinical.consult.handwritingAlt, {
+                  field: label.toLowerCase(),
+                })}
+              />
+            </div>
           </div>
         ) : null}
         <div>
@@ -169,6 +175,8 @@ export function ConsultAmendPanel({
 
   return (
     <div className="flex flex-col gap-[var(--space-3)]">
+      {/* in the body: the question must show even while the writing page hides this screen */}
+      {leaveDialog ? createPortal(leaveDialog, document.body) : null}
       {versions.length === 0 ? (
         <p className="type-label text-muted-foreground">{copy.none}</p>
       ) : (
@@ -198,27 +206,25 @@ export function ConsultAmendPanel({
         >
           <h3 className="section-heading">{copy.formTitle}</h3>
           <p className="type-small text-muted-foreground">{copy.explain}</p>
-          <TextareaField
-            label={staffCopy.opd.clinical.consult.complaints}
-            value={complaints}
-            disabled={busy}
-            onChange={(e) => setComplaints(e.target.value)}
-          />
-          {penControls('complaints', staffCopy.opd.clinical.consult.complaints)}
-          <TextareaField
-            label={staffCopy.opd.clinical.consult.diagnosis}
-            value={diagnosis}
-            disabled={busy}
-            onChange={(e) => setDiagnosis(e.target.value)}
-          />
-          {penControls('diagnosis', staffCopy.opd.clinical.consult.diagnosis)}
-          <TextareaField
-            label={staffCopy.opd.clinical.consult.advice}
-            value={advice}
-            disabled={busy}
-            onChange={(e) => setAdvice(e.target.value)}
-          />
-          {penControls('advice', staffCopy.opd.clinical.consult.advice)}
+          <div className="consult-amend-notes">
+            {(
+              [
+                ['complaints', complaints, setComplaints],
+                ['diagnosis', diagnosis, setDiagnosis],
+                ['advice', advice, setAdvice],
+              ] as const
+            ).map(([column, value, set]) => (
+              <div key={column} className="consult-amend-note">
+                <TextareaField
+                  label={staffCopy.opd.clinical.consult[column]}
+                  value={value}
+                  disabled={busy}
+                  onChange={(e) => set(e.target.value)}
+                />
+                {penControls(column, staffCopy.opd.clinical.consult[column])}
+              </div>
+            ))}
+          </div>
           <div className="flex flex-col gap-[var(--space-1)]">
             <h4 className="type-small font-medium">{copy.prescriptionHeading}</h4>
             <PrescriptionEditor
@@ -243,7 +249,7 @@ export function ConsultAmendPanel({
             disabled={busy}
             onChange={(e) => setReason(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-[var(--space-3)]">
+          <div className="consult-amend-foot">
             <Button type="submit" className="touch-target" disabled={busy}>
               {busy ? copy.saving : copy.save}
             </Button>

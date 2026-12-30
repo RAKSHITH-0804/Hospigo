@@ -5,6 +5,9 @@ import { staffCopy } from '@/config/staff-copy';
 import { banner, lineOf } from '@/test/form-errors';
 import type { AccountCharge, AccountView } from '@/lib/ipd/types';
 
+/** A required field's label ends with the mark. */
+const req = (label: string) => `${label} ${staffCopy.field.requiredMark}`;
+
 const get = jest.fn();
 const send = jest.fn();
 jest.mock('@/lib/ipd/client', () => ({
@@ -167,18 +170,18 @@ describe('the Money section of a patient file', () => {
     fireEvent.click(submit());
     // said on the box, and not again at the top
     expect(banner(dialog)).toBeNull();
-    expect(lineOf(within(dialog).getByLabelText(copy.description))).toBe(
+    expect(lineOf(within(dialog).getByLabelText(req(copy.description)))).toBe(
       staffCopy.ipd.fieldErrors.description,
     );
-    type(copy.description, 'Oxygen');
-    type(copy.price, '12.505');
+    type(req(copy.description), 'Oxygen');
+    type(req(copy.price), '12.505');
     fireEvent.click(submit());
     expect(banner(dialog)).toBeNull();
     // a wrong amount says how to type it
-    expect(lineOf(within(dialog).getByLabelText(copy.price))).toBe(copy.needAmount);
+    expect(lineOf(within(dialog).getByLabelText(req(copy.price)))).toBe(copy.needAmount);
     expect(send).not.toHaveBeenCalled();
-    type(copy.price, '125.5');
-    type(copy.quantity, '3');
+    type(req(copy.price), '125.5');
+    type(req(copy.quantity), '3');
     await act(async () => {
       fireEvent.click(submit());
     });
@@ -194,8 +197,8 @@ describe('the Money section of a patient file', () => {
   it('gives a discount and reverses a charge only with a reason, for an approver', async () => {
     render(view({ canApprove: true }));
     fireEvent.click(button(copy.giveDiscount)!);
-    type(copy.discountAmount, '50');
-    type(copy.reason, 'Hardship');
+    type(req(copy.discountAmount), '50');
+    type(req(copy.reason), 'Hardship');
     await act(async () => {
       fireEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', { name: copy.giveDiscount }),
@@ -213,10 +216,10 @@ describe('the Money section of a patient file', () => {
     const submit = () => within(dialog).getByRole('button', { name: copy.reverse });
     fireEvent.click(submit());
     expect(banner(dialog)).toBeNull();
-    expect(lineOf(within(dialog).getByLabelText(copy.reason))).toBe(
+    expect(lineOf(within(dialog).getByLabelText(req(copy.reason)))).toBe(
       staffCopy.ipd.fieldErrors.reason,
     );
-    type(copy.reason, 'Entered twice');
+    type(req(copy.reason), 'Entered twice');
     await act(async () => {
       fireEvent.click(submit());
     });

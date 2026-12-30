@@ -1,0 +1,33 @@
+screen_id,status,evidence
+BIL-001,verified,flow/light-1366-tobill.png; investigations-page.spec.tsx
+BIL-002,verified,flow/light-1366-billpanel.png; flow/light-390-billpanel.png
+BIL-003,verified,flow/light-1366-billpanel.png; flow/light-1366-billpanel-paid.png (declined state not seen)
+BIL-004,implemented,New scan order button not available to any test login; new-scan-order.spec.tsx
+BIL-005,verified,flow/light-1366-receipts.png
+BIL-007,verified,after/light-390-_app_investigations_tab_status.png; after/dark-1366-_app_investigations_tab_status.png
+BIL-008,verified,after/light-1024-_app_lab.png
+BIL-012,verified,flow/light-1366-print-receipt.png (print sheet keeps its paper width on a phone)
+SET-054,verified,after/light-390-_app_settings_radiology_scans.png
+SET-055,verified,after/light-1366-_app_settings_radiology_consumables.png
+SET-056,verified,after/light-1366-_app_settings_radiology_options.png
+RAD-001,verified,after/light-1366-_app_radiology.png; flow/dash-320.png
+RAD-002,verified,light-1366-_app_radiology_worklist.png
+RAD-003,verified,light-1366-_app_radiology_worklist.png
+RAD-004,verified,flow/light-1366-worklist-done.png
+RAD-005,verified,flow/light-390-scan-dialog.png
+RAD-006,implemented,not-done reason view not opened; radiology-screens.spec.tsx
+RAD-007,verified,flow/light-1366-panel-reported.png; flow/light-390-scan-dialog-done.png
+RAD-008,verified,flow/light-390-panel-form.png
+RAD-009,implemented,typed form in the work list panel not opened (same component as RAD-016)
+RAD-010,implemented,versions list inside the work list panel not opened (same component as RAD-018)
+RAD-011,verified,flow/light-1366-reports-done.png
+RAD-012,verified,flow/light-1366-reports-todo.png
+RAD-013,verified,flow/light-1366-reports-done.png; flow/light-390-reports-done.png
+RAD-014,verified,flow/light-1366-dlg-upload.png
+RAD-015,verified,flow/light-390-dlg-newversion.png
+RAD-016,verified,flow/light-390-dlg-type.png
+RAD-017,verified,flow/light-1366-dlg-edit.png
+RAD-018,verified,flow/light-1366-dlg-versions.png
+RAD-019,verified,flow/light-1366-totals.png; after/dark-1366-_app_radiology_totals.png
+RAD-020,verified,flow/light-1366-print-report.png
+RAD-021,implemented,uploaded report file is served by the API; no web layout

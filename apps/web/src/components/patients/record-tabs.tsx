@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { staffCopy } from '@/config/staff-copy';
 
@@ -21,37 +22,58 @@ export function isRecordTab(value: string | null | undefined): value is string {
   return typeof value === 'string' && TAB_VALUES.includes(value);
 }
 
-const RecordTabContext = createContext<((tab: string) => void) | null>(null);
+const RecordTabContext = createContext<{ tab: string; select: (tab: string) => void } | null>(null);
 
 /**
  * "View all visits" and "View all bills" of the Overview tab: they switch to that tab of the SAME page (no new
  * page). The rest of the Overview stays a server-rendered block.
  */
 export function ViewAllTabLink({ tab, children }: { tab: string; children: ReactNode }) {
-  const select = useContext(RecordTabContext);
+  const record = useContext(RecordTabContext);
   return (
     <button
       type="button"
       className="record-view-all"
-      disabled={!select}
-      onClick={() => select?.(tab)}
+      disabled={!record}
+      onClick={() => record?.select(tab)}
     >
       {children}
     </button>
   );
 }
 
+/** "View profile" of the person card: back to the Overview from another tab; not shown on the Overview. */
+export function ViewProfileButton() {
+  const record = useContext(RecordTabContext);
+  if (!record || record.tab === RECORD_TAB_OVERVIEW) {
+    return null;
+  }
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="touch-target"
+      onClick={() => record.select(RECORD_TAB_OVERVIEW)}
+    >
+      {copy.viewProfile}
+    </Button>
+  );
+}
+
 /**
- * The only interactive part of the record page (tab switch). The three panels are rendered on
- * the server and passed in as props, so they add nothing to the client bundle.
+ * The only interactive part of the record page (tab switch). The card above the tabs and the panels are
+ * rendered on the server and passed in as props, so they add nothing to the client bundle.
  */
 export function RecordTabs({
+  header,
   overview,
   visits,
   bills,
   reports,
   initialTab = RECORD_TAB_OVERVIEW,
 }: {
+  /** The person card above the tabs. */
+  header?: ReactNode;
   overview: ReactNode;
   visits: ReactNode;
   bills: ReactNode;
@@ -66,7 +88,8 @@ export function RecordTabs({
       : RECORD_TAB_OVERVIEW,
   );
   return (
-    <RecordTabContext.Provider value={setTab}>
+    <RecordTabContext.Provider value={{ tab, select: setTab }}>
+      {header}
       <Tabs
         items={[
           { value: RECORD_TAB_OVERVIEW, label: copy.tabOverview },
@@ -76,6 +99,7 @@ export function RecordTabs({
         ]}
         value={tab}
         onChange={setTab}
+        className="record-tabs"
       />
       <TabPanel when={RECORD_TAB_OVERVIEW} value={tab}>
         {overview}

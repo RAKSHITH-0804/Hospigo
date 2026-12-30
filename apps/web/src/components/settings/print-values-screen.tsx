@@ -5,6 +5,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Panel } from '@/components/ui/panel';
+import { BlockDescription, HeaderActions } from '@/components/settings/page-title';
+import { Plus, Search } from 'lucide-react';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
@@ -221,27 +224,26 @@ export function PrintValuesScreen({
   ];
 
   return (
-    <SettingBlock title={copy.title} description={copy.description}>
+    <div className="sb-page">
       {mayAdd ? (
-        <div className="settings-actions">
+        <HeaderActions>
           <Button type="button" className="touch-target" onClick={() => openDialog('new')}>
+            <Plus aria-hidden="true" />
             {copy.add}
           </Button>
-        </div>
-      ) : (
-        <p className="type-label text-muted-foreground">{copy.readOnly}</p>
-      )}
-      {dialog === null && flash ? (
-        <p
-          role={flash.kind === 'error' ? 'alert' : 'status'}
-          className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
-        >
-          {flash.text}
-        </p>
+        </HeaderActions>
       ) : null}
-      {rows.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.empty}</p>
-      ) : (
+      <Panel title={copy.title} table>
+        <BlockDescription>{copy.description}</BlockDescription>
+        {mayAdd ? null : <p className="type-label text-muted-foreground">{copy.readOnly}</p>}
+        {dialog === null && flash ? (
+          <p
+            role={flash.kind === 'error' ? 'alert' : 'status'}
+            className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+          >
+            {flash.text}
+          </p>
+        ) : null}
         <DataTable<PrintValueRow>
           ariaLabel={copy.title}
           stacksBelow="tight"
@@ -249,18 +251,23 @@ export function PrintValuesScreen({
           rows={rows}
           stackOnPhone
         />
-      )}
-      <p className="type-small text-muted-foreground">{copy.note}</p>
+        {rows.length === 0 ? (
+          <div className="sb-table-empty">
+            <Search aria-hidden="true" />
+            <p className="type-label">{copy.empty}</p>
+          </div>
+        ) : null}
+        <p className="type-small text-muted-foreground">{copy.note}</p>
+      </Panel>
 
       {dialog ? (
         <Modal
-          narrow
           title={dialog === 'new' ? copy.addTitle : copy.editTitle.replace('{name}', dialog.label)}
           onClose={() => setDialog(null)}
         >
           <form className="section-stack" noValidate onSubmit={(event) => void onSubmit(event)}>
             {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
-            <fieldset disabled={saving} className="section-stack">
+            <fieldset disabled={saving} className="sb-form-grid">
               {dialog === 'new' ? (
                 <>
                   {canChange.branch && canChange.hospital ? (
@@ -279,7 +286,7 @@ export function PrintValuesScreen({
                       <option value="branch">{copy.scopeBranch}</option>
                     </SelectField>
                   ) : (
-                    <p className="type-small text-muted-foreground">{copy.onlyBranch}</p>
+                    <p className="type-small text-muted-foreground sb-span">{copy.onlyBranch}</p>
                   )}
                   <InputField
                     label={copy.keyLabel}
@@ -291,7 +298,7 @@ export function PrintValuesScreen({
                   />
                 </>
               ) : (
-                <p className="type-small text-muted-foreground">
+                <p className="type-small text-muted-foreground sb-span">
                   {copy.keyFixed.replace('{field}', dialog.field)}
                 </p>
               )}
@@ -312,10 +319,7 @@ export function PrintValuesScreen({
                 onChange={(event) => setDraft((d) => ({ ...d, value: event.target.value }))}
               />
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
+            <div className="sb-foot">
               <Button
                 type="button"
                 variant="outline"
@@ -325,10 +329,13 @@ export function PrintValuesScreen({
               >
                 {copy.cancel}
               </Button>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
             </div>
           </form>
         </Modal>
       ) : null}
-    </SettingBlock>
+    </div>
   );
 }

@@ -10,22 +10,25 @@ import {
   Languages,
   LibraryBig,
   LayoutDashboard,
+  LayoutGrid,
   Package,
   Pill,
   ReceiptText,
   Rocket,
   ScanLine,
   Settings,
+  ShieldCheck,
+  Stethoscope,
   Undo2,
-  UserCog,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
   patients: Users,
-  dashboard: LayoutDashboard,
-  opd: ClipboardList,
+  dashboard: LayoutGrid,
+  opd: Stethoscope,
   ipd: BedDouble,
   pharmacy: Pill,
   lab: FlaskConical,
@@ -41,12 +44,13 @@ const ICONS: Record<string, LucideIcon> = {
   modules: Package,
   imports: Package,
   staff: Users,
-  administration: UserCog,
+  administration: ShieldCheck,
   onboard: Rocket,
   library: LibraryBig,
   terminology: Languages,
   activity: Activity,
   health: LayoutDashboard,
+  profile: UserRound,
 };
 
 export function NavIcon({ name, className }: { name?: string; className?: string }) {

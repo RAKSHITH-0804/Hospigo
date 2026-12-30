@@ -116,13 +116,16 @@ describe('OPD pages (server)', () => {
         '/patients/p1',
       ]);
       const props = propsOf('new-visit-form');
-      expect(props).toEqual({
+      // The person card is drawn on the server and handed over as finished markup.
+      const { personCard, ...formData } = props as Record<string, unknown>;
+      expect(personCard).toBeTruthy();
+      expect(formData).toEqual({
         patient: { id: 'p1', name: 'Mock Alpha', uhid: 'U1' },
         doctors: doctors.items,
         paymentModes: modes,
       });
-      // Phone and other personal fields never reach the client form.
-      expect(JSON.stringify(props)).not.toContain('9876543210');
+      // Phone and other personal fields never become data of the client form.
+      expect(JSON.stringify(formData)).not.toContain('9876543210');
     });
 
     it('with ?visit= it draws the saved, locked visit and never the form (a reload cannot bill twice)', async () => {

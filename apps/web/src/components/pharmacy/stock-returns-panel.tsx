@@ -7,7 +7,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
-import { FormActions, FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
+import { FormGrid, ItemCell, ItemGrid, ItemRow } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { staffCopy } from '@/config/staff-copy';
@@ -21,6 +21,8 @@ import { breakdownText, dateText } from '@/lib/pharmacy/stock-format';
 import type { BatchRow } from '@/lib/pharmacy/stock-types';
 import { listSuppliers } from '@/lib/pharmacy/supplier-client';
 import type { SupplierRow } from '@/lib/pharmacy/supplier-types';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.actions.returns;
 const paging = staffCopy.pagination;
@@ -93,53 +95,56 @@ export function StockReturnsPanel({ onChanged }: { onChanged: () => void }) {
   ];
 
   return (
-    <div className="section-stack">
-      <div className="cluster-end">
+    <Panel title={staffCopy.pharmacy.actions.sections.returns ?? ''} table>
+      <PageActions>
         <Button type="button" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+          <NewIcon />
           {copy.newButton}
         </Button>
+      </PageActions>
+      <div className="ph-panel-body">
+        {error && !data ? (
+          <ErrorState
+            message={staffCopy.pharmacy.actions.loadError}
+            onRetry={() => setTick((n) => n + 1)}
+          />
+        ) : !data ? (
+          <p className="type-label text-muted-foreground">{staffCopy.pharmacy.actions.loading}</p>
+        ) : data.items.length === 0 ? (
+          <p className="type-label text-muted-foreground">{copy.empty}</p>
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={data.items}
+            ariaLabel={staffCopy.pharmacy.actions.sections.returns}
+            stackOnPhone
+          />
+        )}
+        <Pagination
+          page={data ? data.page : 1}
+          totalPages={totalPages}
+          total={data ? data.total : 0}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+        />
+        {creating ? (
+          <NewReturnModal
+            onClose={() => setCreating(false)}
+            onSaved={(id) => {
+              setCreating(false);
+              setTick((n) => n + 1);
+              onChanged();
+              setOpenId(id);
+            }}
+          />
+        ) : null}
+        {openId ? <ReturnModal id={openId} onClose={() => setOpenId(null)} /> : null}
       </div>
-      {error && !data ? (
-        <ErrorState
-          message={staffCopy.pharmacy.actions.loadError}
-          onRetry={() => setTick((n) => n + 1)}
-        />
-      ) : !data ? (
-        <p className="type-label text-muted-foreground">{staffCopy.pharmacy.actions.loading}</p>
-      ) : data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.empty}</p>
-      ) : (
-        <DataTable
-          columns={columns}
-          rows={data.items}
-          ariaLabel={staffCopy.pharmacy.actions.sections.returns}
-          stackOnPhone
-        />
-      )}
-      <Pagination
-        page={data ? data.page : 1}
-        totalPages={totalPages}
-        total={data ? data.total : 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
-      {creating ? (
-        <NewReturnModal
-          onClose={() => setCreating(false)}
-          onSaved={(id) => {
-            setCreating(false);
-            setTick((n) => n + 1);
-            onChanged();
-            setOpenId(id);
-          }}
-        />
-      ) : null}
-      {openId ? <ReturnModal id={openId} onClose={() => setOpenId(null)} /> : null}
-    </div>
+    </Panel>
   );
 }
 
@@ -207,23 +212,24 @@ function NewReturnModal({
 
   return (
     <Modal
+      wide
       title={f.title}
       onClose={onClose}
       form
       footer={
-        <FormActions end>
+        <>
           <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
             {busy ? f.saving : f.save}
           </Button>
-        </FormActions>
+        </>
       }
     >
       <div className="section-stack">
         <p className="type-small text-muted-foreground">{f.intro}</p>
-        <FormGrid>
+        <FormGrid className="ph-two">
           <SelectField
             label={f.supplier}
             value={supplierId}
@@ -363,6 +369,7 @@ function ReturnModal({ id, onClose }: { id: string; onClose: () => void }) {
 
   return (
     <Modal
+      wide
       title={d.title.replace('{supplier}', detail?.supplier.name ?? '…')}
       onClose={onClose}
       form
@@ -405,7 +412,7 @@ function ReturnModal({ id, onClose }: { id: string; onClose: () => void }) {
               { id: 'reason', header: d.columns.reason, cell: (l) => l.reason },
             ]}
           />
-          <div className="cluster">
+          <div className="ph-dialog-foot">
             <Button type="button" variant="outline" onClick={onClose}>
               {d.close}
             </Button>

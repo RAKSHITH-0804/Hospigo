@@ -6,7 +6,10 @@ import { useState } from 'react';
 import { EmptyState } from '@/components/states/empty-state';
 import { Eye } from 'lucide-react';
 import { PrintSheet } from '@/components/print/print-sheet';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Panel } from '@/components/ui/panel';
+import { TwoLine } from '@/components/ui/two-line';
 import { Modal } from '@/components/ui/modal';
 import { staffCopy } from '@/config/staff-copy';
 import { chooseLogo, chooseTemplate, type ChooserView } from '@/lib/indigo/library';
@@ -38,7 +41,13 @@ export function PrintLibraryScreen({
     return <Alert tone="danger">{copy.loadFailed}</Alert>;
   }
   if (view.templates.length === 0 && view.logos.length === 0) {
-    return <EmptyState title={copy.chooserTitle} description={copy.chooserEmpty} />;
+    return (
+      <div className="sb-page">
+        <Panel label={copy.chooserTitle}>
+          <EmptyState compact title={copy.chooserEmpty} />
+        </Panel>
+      </div>
+    );
   }
   const scope: 'branch' | 'hospital' = view.canChoose.hospital ? 'hospital' : 'branch';
 
@@ -73,8 +82,7 @@ export function PrintLibraryScreen({
   }
 
   return (
-    <div className="section-stack">
-      <h1 className="type-heading font-medium">{copy.chooserTitle}</h1>
+    <div className="sb-page">
       <p className="type-label text-muted-foreground">{copy.chooserHint}</p>
       <p className="type-small">{scope === 'hospital' ? copy.forHospital : copy.forBranch}</p>
       {notice ? (
@@ -89,19 +97,19 @@ export function PrintLibraryScreen({
             return null;
           }
           return (
-            <section key={docType} className="consult-card flex flex-col gap-[var(--space-2)]">
-              <h2 className="type-small font-medium">{copy.docTypes[docType]}</h2>
-              <ul className="flex flex-col gap-[var(--space-2)]">
+            <Panel key={docType} title={copy.docTypes[docType] ?? docType}>
+              <ul>
                 {mine.map((t) => (
-                  <li key={t.id} className="cluster-between type-small">
-                    <span>
-                      <span className="font-medium">{t.name}</span> · {t.paper}
-                      {t.description ? ` · ${t.description}` : ''}
-                    </span>
+                  <li key={t.id} className="sb-design">
+                    <TwoLine
+                      primary={t.name}
+                      secondary={[t.paper, t.description].filter(Boolean).join(' · ')}
+                    />
                     <span className="flex items-center gap-[var(--space-2)]">
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         disabled={busy !== null}
                         onClick={() => void look(t.id, t.name)}
                       >
@@ -110,11 +118,12 @@ export function PrintLibraryScreen({
                       </Button>
                       <span className="row-slot">
                         {t.active ? (
-                          <span className="type-small font-medium">{copy.inUse}</span>
+                          <Badge variant="success">{copy.inUse}</Badge>
                         ) : (
                           <Button
                             type="button"
                             variant="outline"
+                            size="sm"
                             disabled={busy !== null || !view.canChoose[scope]}
                             onClick={() => void use(t.id)}
                           >
@@ -126,16 +135,15 @@ export function PrintLibraryScreen({
                   </li>
                 ))}
               </ul>
-            </section>
+            </Panel>
           );
         })}
         {view.logos.length > 0 && view.canChoose.hospital ? (
-          <section className="consult-card flex flex-col gap-[var(--space-2)]">
-            <h2 className="type-small font-medium">{copy.logosHeading}</h2>
-            <ul className="flex flex-col gap-[var(--space-2)]">
+          <Panel title={copy.logosHeading}>
+            <ul>
               {view.logos.map((l) => (
-                <li key={l.id} className="cluster-between type-small">
-                  <span className="flex items-center gap-[var(--space-2)]">
+                <li key={l.id} className="sb-design">
+                  <span className="flex items-center gap-[var(--space-2)] type-small">
                     <img
                       src={`/api/staff/print-library/logos/${encodeURIComponent(l.id)}/image`}
                       alt={l.name}
@@ -146,6 +154,7 @@ export function PrintLibraryScreen({
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     disabled={busy !== null}
                     onClick={() => void useLogo(l.id)}
                   >
@@ -154,23 +163,31 @@ export function PrintLibraryScreen({
                 </li>
               ))}
             </ul>
-          </section>
+          </Panel>
         ) : null}
       </div>
       {looking ? (
         <Modal
+          wide
           title={copy.viewTitle.replace('{name}', looking.name)}
           onClose={() => setLooking(null)}
+          footer={
+            <Button type="button" variant="outline" onClick={() => setLooking(null)}>
+              {staffCopy.modal.close}
+            </Button>
+          }
         >
           <p className="type-small text-muted-foreground">{copy.viewHint}</p>
-          <div className="print-paper-wrap">
-            <PrintSheet
-              template={looking.template}
-              items={sampleItems(
-                [...DOC_FIELD_ORDER[looking.template.docType as PrintDocType]],
-                hospitalName,
-              )}
-            />
+          <div className="sb-preview">
+            <div className="print-paper-wrap">
+              <PrintSheet
+                template={looking.template}
+                items={sampleItems(
+                  [...DOC_FIELD_ORDER[looking.template.docType as PrintDocType]],
+                  hospitalName,
+                )}
+              />
+            </div>
           </div>
         </Modal>
       ) : null}

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -178,7 +179,7 @@ export function ReturnScreen({
   const hasDueCut = (done?.dueReductionPaise ?? 0) > 0;
   if (done) {
     return (
-      <section className="pb-panel" data-testid="pb-return-done">
+      <section className="pb-panel pb-return-card" data-testid="pb-return-done">
         <h2 className="type-section-title">{copy.done}</h2>
         <p data-testid="pb-return-number">
           {copy.doneNumber.replace('{number}', done.creditNoteNumber)}
@@ -190,7 +191,10 @@ export function ReturnScreen({
         {hasDueCut ? (
           <p>{copy.doneDue.replace('{due}', formatPaise(done.dueReductionPaise))}</p>
         ) : null}
-        <div className="flex flex-wrap gap-[var(--sp-3)]">
+        <div className="ph-dialog-foot">
+          <Link href={pharmacyTabHref('bills')} className={buttonVariants({ variant: 'outline' })}>
+            {copy.back}
+          </Link>
           <Link
             href={`/app/pharmacy/returns/${done.id}/print`}
             target="_blank"
@@ -199,21 +203,18 @@ export function ReturnScreen({
           >
             {copy.printNote}
           </Link>
-          <Link href={pharmacyTabHref('bills')} className={buttonVariants({ variant: 'outline' })}>
-            {copy.back}
-          </Link>
         </div>
       </section>
     );
   }
 
   return (
-    <div className="form-card" data-testid="pb-return">
-      <p className="type-small">
+    <div className="form-card pb-return-card" data-testid="pb-return">
+      <CardHeading className="ui-panel-title">
         {copy.billLine
           .replace('{number}', bill.saleNumber)
           .replace('{customer}', bill.customerName ?? copy.walkIn)}
-      </p>
+      </CardHeading>
       {bill.duePaise !== 0 ? <Alert tone="info">{copy.creditBill}</Alert> : null}
       {earlier.length !== 0 ? (
         <div>
@@ -379,7 +380,10 @@ export function ReturnScreen({
           <Alert tone="danger">{error}</Alert>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-[var(--sp-3)]">
+      <div className="ph-dialog-foot">
+        <Link href={pharmacyTabHref('bills')} className={buttonVariants({ variant: 'outline' })}>
+          {copy.back}
+        </Link>
         {refundDue === null ? (
           <Button
             type="button"
@@ -391,6 +395,9 @@ export function ReturnScreen({
           </Button>
         ) : (
           <>
+            <Button type="button" variant="outline" onClick={() => setRefundDue(null)}>
+              {copy.changeLines}
+            </Button>
             <Button
               type="button"
               disabled={busy}
@@ -399,14 +406,8 @@ export function ReturnScreen({
             >
               {busy ? copy.makeBusy : copy.make}
             </Button>
-            <Button type="button" variant="outline" onClick={() => setRefundDue(null)}>
-              {copy.changeLines}
-            </Button>
           </>
         )}
-        <Link href={pharmacyTabHref('bills')} className={buttonVariants({ variant: 'outline' })}>
-          {copy.back}
-        </Link>
       </div>
     </div>
   );

@@ -1,13 +1,22 @@
 /*
- * Hospigo design tokens (UI refactor, stage a). The one place for the palette of the new design
- * (dark navy navigation, blue primary, light grey page, white surface, slate text, hairline border),
- * written as oklch: the repo rule is hex sources, oklch values, and no hex or px in this file.
- * `muted` is a hair darker than the design file so it still reaches 4.5:1 on the page background.
- * Loaded after components.css (the former design.css) with the same `html:root` weight, so these values win for the whole app.
- * Component rules that use them are in kit.css. Sizes and colours live in the three theme files only.
+ * Hospigo design tokens: the ONE source of colour (approved UI design v1.0, docs/ui-redesign), plus the
+ * sizes of the shell. Values are written as oklch (the repo rule: no hex and no px in this file).
+ * The only colour tokens kept elsewhere are the tones, --label-tone, --canvas and --table-header
+ * (components.css) and the light --input-border (globals.css), because the contrast specs read them
+ * there; their dark values are in the one dark block at the end of this file.
+ * Loaded after components.css with the same `html:root` weight, so these values win for the whole app.
+ *
+ * Design values adjusted: the input border stays at 3:1 or better (the design grey is lighter), the
+ * amber ink is darker so it reaches 4.5:1 on its tint, teal stays blue-grey (palette rule: no green
+ * or teal outside success). Controls are 38 high for a mouse (the reference) and 2.75rem for touch.
  */
 
 html:root {
+  color-scheme: light;
+
+  /* The desk behind a print page on screen: resolved here, so the paper override on .print-root keeps it */
+  --print-desk: var(--canvas);
+
   /* Shell sizes of the design: 240 sidebar, 64 top bar */
   --sidebar-width: 15rem;
   --size-sidebar: 15rem;
@@ -15,56 +24,81 @@ html:root {
   --size-content-max: 98rem;
   --size-nav-item: 2.125rem;
   --size-settings-content-max: 72rem;
-  --size-settings-nav: 14rem;
-  --font-size-body: 0.875rem;
-  --font-size-label: 0.8125rem;
-  --font-size-nav: 0.8125rem;
-  --space-page-y: 1.5rem;
+  --size-settings-nav: 15.875rem;
 
-  /* Palette */
-  --background: oklch(0.972 0.005 247.9);
-  --foreground: oklch(0.273 0.05 254.1);
+  /* Font: the design stack; Inter is the self-hosted fallback loaded by the root layout. */
+  --font-sans: 'Segoe UI', var(--font-inter, Inter), Arial, sans-serif;
+  --line-height-body: 1.45;
+
+  /* One page spacing, fluid between a phone and a wide screen. */
+  --space-page: clamp(0.8rem, 1.4vw, 1.65rem);
+  --space-page-x: var(--space-page);
+  --space-page-y: var(--space-page);
+
+  /* Palette: page and surfaces */
+  --background: oklch(0.965 0.007 247.9);
+  --foreground: oklch(0.243 0.04 259.3);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.273 0.05 254.1);
+  --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.273 0.05 254.1);
-  --primary: oklch(0.529 0.177 257.6);
-  --primary-foreground: oklch(1 0 0);
-  --muted-foreground: oklch(0.54 0.038 255.3);
-  --border: oklch(0.925 0.012 248);
-  --ring: oklch(0.529 0.177 257.6);
-  --accent: oklch(0.965 0.011 252.1);
-  --accent-foreground: oklch(0.476 0.121 252.5);
-  --destructive: oklch(0.534 0.157 22.8);
+  --popover-foreground: var(--foreground);
+  --surface-2: oklch(0.978 0.005 247.9);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-2);
+  --surface-tint: var(--surface-2);
+  --muted-foreground: oklch(0.514 0.035 251.5);
 
-  /* Navigation (sidebar, brand panel of the sign-in page) */
-  --sidebar: oklch(0.254 0.052 256.1);
-  --sidebar-foreground: oklch(0.858 0.025 251.9);
-  --sidebar-muted: oklch(0.71 0.046 251.6);
-  --sidebar-primary: oklch(0.413 0.088 251.7);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.413 0.088 251.7);
-  --sidebar-accent-foreground: oklch(1 0 0);
-  --sidebar-border: oklch(0.389 0.047 255.8);
-  --sidebar-ring: oklch(0.529 0.177 257.6);
+  /* Lines and inputs */
+  --border: oklch(0.922 0.012 248);
+  --hairline: var(--border);
+  --row-divider: var(--border);
+  --row-hover: oklch(0.975 0.008 258);
   --button-border: oklch(0.874 0.018 245.4);
-  --brand-mark: oklch(0.578 0.167 256.6);
-  --sidebar-card: oklch(0.312 0.053 253.6);
-  --sidebar-hover: oklch(0.349 0.061 250.7);
-  --sidebar-active-edge: oklch(0.722 0.147 255.3);
-  --eyebrow: oklch(0.534 0.059 249);
-  --login-brand: oklch(0.348 0.082 252.8);
+  --input: var(--card);
+
+  /* Actions and links */
+  --primary: oklch(0.497 0.167 256.2);
+  --primary-foreground: oklch(1 0 0);
+  --primary-solid: var(--primary);
+  --primary-solid-hover: color-mix(in oklch, var(--primary-solid) 88%, var(--shade));
+  --brand: var(--primary);
+  --ring: var(--primary);
+  --accent: oklch(0.953 0.023 250.1);
+  --accent-foreground: oklch(0.45 0.147 255.6);
+  --destructive: oklch(0.512 0.176 16.7);
+  --on-solid: oklch(1 0 0);
+  --shade: oklch(0 0 0);
+
+  /* Navigation (sidebar, brand panel of the sign-in page): navy in both themes */
+  --sidebar: oklch(0.287 0.078 253.4);
+  --sidebar-foreground: oklch(0.945 0.018 250.6);
+  --sidebar-muted: oklch(0.792 0.047 250.4);
+  --sidebar-primary: oklch(0.511 0.171 256.1);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.511 0.171 256.1);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.4 0.075 252);
+  --sidebar-ring: oklch(0.816 0.097 247.3);
+  --sidebar-card: oklch(0.361 0.085 251);
+  --sidebar-hover: oklch(0.361 0.085 251);
+  --sidebar-active-edge: oklch(0.816 0.097 247.3);
+  --brand-mark: oklch(0.57 0.168 252.5);
+  --login-brand: var(--sidebar);
   --login-brand-foreground: var(--sidebar-foreground);
+  /* Navy used as ink (headings, rules, outlines) on a page or a card. */
+  --brand-ink: var(--sidebar);
+  --eyebrow: var(--muted-foreground);
 
   /* Semantic colours: always shown together with text, never colour alone */
-  --success-bg: oklch(0.953 0.019 167.9);
-  --success-fg: oklch(0.488 0.1 162);
-  --warning-bg: oklch(0.964 0.032 78.2);
-  --warning-fg: oklch(0.51 0.114 58.4);
-  --danger-bg: oklch(0.949 0.021 21.2);
-  --danger-fg: oklch(0.503 0.147 24.1);
-  --info-bg: oklch(0.955 0.018 253.3);
-  --info-fg: oklch(0.476 0.121 252.5);
+  --success-bg: oklch(0.956 0.025 160.6);
+  --success-fg: oklch(0.507 0.124 154.3);
+  --warning-bg: oklch(0.963 0.035 81.3);
+  --warning-fg: oklch(0.514 0.113 62.3);
+  --danger-bg: oklch(0.948 0.027 9);
+  --danger-fg: oklch(0.512 0.176 16.7);
+  --info-bg: oklch(0.953 0.023 250.1);
+  --info-fg: oklch(0.45 0.147 255.6);
   --badge-success: var(--success-bg);
   --badge-success-foreground: var(--success-fg);
   --badge-warning: var(--warning-bg);
@@ -73,11 +107,50 @@ html:root {
   --badge-info-foreground: var(--info-fg);
   --badge-danger: var(--danger-bg);
   --badge-danger-foreground: var(--danger-fg);
+  --badge-neutral: oklch(0.95 0.008 240);
+  --badge-neutral-foreground: oklch(0.4 0.03 250);
+  --badge-navy: var(--sidebar);
+  --badge-navy-foreground: var(--sidebar-foreground);
+  --module-chip-bg: var(--badge-neutral);
+  --module-chip-fg: var(--badge-neutral-foreground);
+  --status-consultation: var(--info-bg);
+  --status-consultation-fg: var(--info-fg);
+  --status-paid: var(--success-bg);
+  --status-paid-fg: var(--success-fg);
+  --status-unpaid: var(--warning-bg);
+  --status-unpaid-fg: var(--warning-fg);
 
-  /* Radius: controls 8, panels 12 */
-  --radius-control: 0.4375rem;
-  --radius-panel: 0.6875rem;
+  /* Loading placeholders, scrims and crop mask */
+  --skeleton: var(--border);
+  --overlay: oklch(0.22 0.06 255 / 0.5);
+  --overlay-mask: oklch(0 0 0 / 0.35);
+
+  /* Paper: printed sheets and their previews. The same in every theme (see the dark block). */
+  --paper: oklch(1 0 0);
+  --paper-ink: oklch(0.243 0.04 259.3);
+  --paper-muted: oklch(0.514 0.035 251.5);
+  --paper-line: oklch(0.922 0.012 248);
+  --paper-tint: oklch(0.978 0.005 247.9);
+  --paper-primary: oklch(0.497 0.167 256.2);
+  --paper-navy: oklch(0.287 0.078 253.4);
+
+  /* Radius of the reference: controls 6, panels 9, dialogs 10 */
+  --radius: 0.5rem;
+  --radius-control: 0.375rem;
+  --radius-panel: 0.5625rem;
   --radius-card: var(--radius-panel);
+  --radius-modal: 0.625rem;
+
+  /* Panels and blocks of a page: padding 15 (13.5 around a table), 13 between panels, 15 between blocks */
+  --space-panel: 0.9375rem;
+  --space-panel-table: 0.84375rem;
+  --gap-panel: 0.8125rem;
+  --gap-block: 0.9375rem;
+
+  /* Dialogs and the record drawer of the reference */
+  --size-modal-width: 35.625rem;
+  --size-modal-wide: 52.5rem;
+  --size-side-drawer: 41.25rem;
 
   /* Spacing scale 4 / 8 / 12 / 16 / 24 / 32 for the new components (the existing density tokens stay) */
   --sp-1: 0.25rem;
@@ -87,21 +160,28 @@ html:root {
   --sp-5: 1.5rem;
   --sp-6: 2rem;
 
-  /* Type: body 14, page heading 28, section 17 */
-  --font-size-body: 0.875rem;
+  /* Type: body about 15, page heading 28, section 17 */
+  --font-size-body: 0.9375rem;
+  --font-size-label: 0.8125rem;
+  --font-size-nav: 0.875rem;
   --font-size-small: 0.75rem;
   --font-size-section: 1.0625rem;
   --font-size-page-title: 1.75rem;
   --font-size-title: 1.75rem;
 
   /* Charts: blue, never teal or green (green is only for success and Paid) */
-  --chart-primary: oklch(0.529 0.177 257.6);
-  --chart-primary-strong: oklch(0.45 0.17 264);
+  --chart-primary: oklch(0.497 0.167 256.2);
+  --chart-primary-strong: oklch(0.42 0.15 258);
   --chart-secondary: oklch(0.74 0.1 255);
+  --chart-1: var(--chart-primary);
+  --chart-2: var(--chart-secondary);
+  --chart-3: oklch(0.76 0.13 85);
+  --chart-4: oklch(0.6 0.18 25);
+  --chart-5: oklch(0.8 0.02 240);
 
-  /* Controls: 36 for a mouse on a desktop (44 for touch and small screens: see the media query below) */
-  --size-button-height: 2.25rem;
-  --size-input-height: 2.25rem;
+  /* Controls: 38 for a mouse on a desktop (44 for touch and small screens: see the media query below) */
+  --size-button-height: 2.375rem;
+  --size-input-height: 2.375rem;
   --size-switch-width: 2.5rem;
   --size-switch-height: 1.5rem;
   --size-check: 1.125rem;
@@ -134,20 +214,15 @@ html:root {
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* Elevation */
-  --shadow-panel: 0 var(--border-width) 0.125rem oklch(0.25 0.04 262 / 0.06);
+  --shadow: 0 0.125rem 0.25rem oklch(0.26 0.06 255 / 0.045);
+  --shadow-panel: var(--shadow);
+  --shadow-card: var(--shadow);
+  --shadow-button: 0 0.0625rem 0.125rem oklch(0.25 0.03 240 / 0.1);
+  --shadow-popover: 0 0.5rem 1.5rem oklch(0.2 0.04 265 / 0.18);
+  --shadow-float: 0 0.25rem 1rem oklch(0 0 0 / 0.15);
   --shadow-overlay: 0 1rem 3rem oklch(0.2 0.04 265 / 0.3);
-}
-
-/* Page padding of the design: 16 on a phone, 24 on a tablet, 30 on a wide screen. */
-@media (width >= 43.75rem) {
-  html:root {
-    --space-page-x: 1.5rem;
-  }
-}
-@media (width >= 64rem) {
-  html:root {
-    --space-page-x: 1.875rem;
-  }
+  /* The colour soft shadows are mixed from (the text colour in light, black in dark). */
+  --shadow-color: var(--foreground);
 }
 
 /* Touch screens and screens up to 768 wide: controls are 44 high (the touch target size). */
@@ -164,6 +239,14 @@ html:root {
   outline-offset: 0.125rem;
 }
 
+/* The navy areas keep a light focus ring. */
+.shell-sidebar,
+.shell-drawer-panel,
+.public-frame-bar,
+.login-brand-panel {
+  --ring: var(--sidebar-ring);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -172,5 +255,256 @@ html:root {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * THE dark theme: one block that covers every colour token. Set by the theme script on <html>
+ * (data-theme). Screen only, so printing is always the light theme.
+ */
+@media screen {
+  html:root[data-theme='dark'] {
+    color-scheme: dark;
+
+    /* Page and surfaces */
+    --background: oklch(0.232 0.04 255.2);
+    --canvas: oklch(0.232 0.04 255.2);
+    --foreground: oklch(0.965 0.012 255.5);
+    --card: oklch(0.289 0.047 254.1);
+    --popover: oklch(0.289 0.047 254.1);
+    --surface-2: oklch(0.324 0.052 253.6);
+    --table-header: oklch(0.324 0.052 253.6);
+    --muted-foreground: oklch(0.815 0.034 255.2);
+    --label-tone: oklch(0.815 0.034 255.2);
+
+    /* Lines and inputs */
+    --border: oklch(0.423 0.053 251.1);
+    --row-hover: oklch(0.345 0.056 253);
+    --button-border: oklch(0.52 0.055 251);
+    --input-border: oklch(0.664 0.047 251.7);
+
+    /* Actions and links (filled buttons stay the design blue with white text) */
+    --primary: oklch(0.783 0.112 253.9);
+    --primary-foreground: oklch(0.261 0.059 253.3);
+    --primary-solid: oklch(0.514 0.171 256);
+    --primary-solid-hover: oklch(0.457 0.148 255.5);
+    --accent: oklch(0.387 0.073 251.5);
+    --accent-foreground: oklch(0.873 0.065 247.9);
+    --destructive: oklch(0.837 0.094 6);
+    --on-solid: oklch(1 0 0);
+    --shade: oklch(0 0 0);
+
+    /* Navigation: the same navy as in light */
+    --sidebar: oklch(0.287 0.078 253.4);
+    --sidebar-foreground: oklch(0.945 0.018 250.6);
+    --sidebar-muted: oklch(0.792 0.047 250.4);
+    --sidebar-primary: oklch(0.511 0.171 256.1);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.511 0.171 256.1);
+    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-border: oklch(0.4 0.075 252);
+    --sidebar-ring: oklch(0.816 0.097 247.3);
+    --sidebar-card: oklch(0.361 0.085 251);
+    --sidebar-hover: oklch(0.361 0.085 251);
+    --sidebar-active-edge: oklch(0.816 0.097 247.3);
+    --brand-mark: oklch(0.57 0.168 252.5);
+    --brand-ink: oklch(0.873 0.065 247.9);
+
+    /* Status */
+    --success-bg: oklch(0.379 0.052 170.4);
+    --success-fg: oklch(0.847 0.104 158.1);
+    --warning-bg: oklch(0.378 0.046 72.2);
+    --warning-fg: oklch(0.883 0.101 76.4);
+    --danger-bg: oklch(0.357 0.06 343.8);
+    --danger-fg: oklch(0.837 0.094 6);
+    --info-bg: oklch(0.387 0.073 251.5);
+    --info-fg: oklch(0.873 0.065 247.9);
+    --badge-neutral: oklch(0.38 0.05 253);
+    --badge-neutral-foreground: oklch(0.9 0.025 255);
+
+    /* Tones (tints and inks) */
+    --tone-blue-bg: oklch(0.392 0.075 249.2);
+    --tone-blue-fg: oklch(0.827 0.09 250.4);
+    --tone-teal-bg: oklch(0.37 0.035 255);
+    --tone-teal-fg: oklch(0.85 0.03 255);
+    --tone-green-bg: oklch(0.377 0.055 166.2);
+    --tone-green-fg: oklch(0.861 0.107 159.2);
+    --tone-amber-bg: oklch(0.372 0.048 71.7);
+    --tone-amber-fg: oklch(0.883 0.101 76.4);
+    --tone-rose-bg: oklch(0.349 0.066 338.1);
+    --tone-rose-fg: oklch(0.834 0.098 1.7);
+    --tone-violet-bg: oklch(0.361 0.072 294.6);
+    --tone-violet-fg: oklch(0.835 0.099 302.2);
+    --tone-sky-bg: oklch(0.38 0.06 232);
+    --tone-sky-fg: oklch(0.85 0.08 228);
+    --tone-orange-bg: oklch(0.37 0.055 52);
+    --tone-orange-fg: oklch(0.85 0.1 60);
+    --tone-green-solid: oklch(0.55 0.14 152);
+    --tone-rose-solid: oklch(0.7 0.16 15);
+
+    /* Charts */
+    --chart-primary: oklch(0.783 0.112 253.9);
+    --chart-primary-strong: oklch(0.873 0.065 247.9);
+    --chart-secondary: oklch(0.56 0.09 254);
+    --chart-3: oklch(0.8 0.13 85);
+    --chart-4: oklch(0.7 0.17 25);
+    --chart-5: oklch(0.55 0.03 250);
+
+    /* Placeholders, scrims and shadows */
+    --skeleton: oklch(0.423 0.053 251.1);
+    --overlay: oklch(0.1 0.02 255 / 0.65);
+    --overlay-mask: oklch(0 0 0 / 0.55);
+    --shadow: 0 0.0625rem 0.25rem oklch(0 0 0 / 0.125);
+    --shadow-button: 0 0.0625rem 0.125rem oklch(0 0 0 / 0.3);
+    --shadow-popover: 0 0.5rem 1.5rem oklch(0 0 0 / 0.4);
+    --shadow-float: 0 0.25rem 1rem oklch(0 0 0 / 0.45);
+    --shadow-overlay: 0 1rem 3rem oklch(0 0 0 / 0.55);
+    --shadow-color: oklch(0 0 0);
+  }
+
+  /*
+   * Printed sheets and their previews stay white paper with dark ink on a dark screen. The pen writing
+   * surface is paper too, so the ink on it is always visible.
+   */
+  html:root[data-theme='dark']
+    :is(
+      .print-root,
+      .print-sheet,
+      .print-canvas,
+      .csheet,
+      .patient-slip,
+      .visit-receipt,
+      .pb-bill,
+      .pb-bill-text,
+      .pen-scroll
+    ) {
+    color-scheme: light;
+    --background: var(--paper);
+    --card: var(--paper);
+    --card-foreground: var(--paper-ink);
+    --foreground: var(--paper-ink);
+    --muted-foreground: var(--paper-muted);
+    --muted: var(--paper-tint);
+    --surface-2: var(--paper-tint);
+    --table-header: var(--paper-tint);
+    --border: var(--paper-line);
+    --hairline: var(--paper-line);
+    --row-divider: var(--paper-line);
+    --button-border: var(--paper-line);
+    --primary: var(--paper-primary);
+    --brand-ink: var(--paper-navy);
+    --ring: var(--paper-primary);
+
+    /* Every other colour token keeps its light value on paper (the spec compares them). */
+    --canvas: oklch(0.965 0.007 247.9);
+    --popover: oklch(1 0 0);
+    --label-tone: oklch(0.514 0.035 251.5);
+    --row-hover: oklch(0.975 0.008 258);
+    --input-border: oklch(0.554 0.046 257.4);
+    --primary-foreground: oklch(1 0 0);
+    --primary-solid: var(--primary);
+    --primary-solid-hover: color-mix(in oklch, var(--primary-solid) 88%, var(--shade));
+    --accent: oklch(0.953 0.023 250.1);
+    --accent-foreground: oklch(0.45 0.147 255.6);
+    --destructive: oklch(0.512 0.176 16.7);
+    --on-solid: oklch(1 0 0);
+    --shade: oklch(0 0 0);
+    --sidebar: oklch(0.287 0.078 253.4);
+    --sidebar-foreground: oklch(0.945 0.018 250.6);
+    --sidebar-muted: oklch(0.792 0.047 250.4);
+    --sidebar-primary: oklch(0.511 0.171 256.1);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.511 0.171 256.1);
+    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-border: oklch(0.4 0.075 252);
+    --sidebar-ring: oklch(0.816 0.097 247.3);
+    --sidebar-card: oklch(0.361 0.085 251);
+    --sidebar-hover: oklch(0.361 0.085 251);
+    --sidebar-active-edge: oklch(0.816 0.097 247.3);
+    --brand-mark: oklch(0.57 0.168 252.5);
+    --success-bg: oklch(0.956 0.025 160.6);
+    --success-fg: oklch(0.507 0.124 154.3);
+    --warning-bg: oklch(0.963 0.035 81.3);
+    --warning-fg: oklch(0.514 0.113 62.3);
+    --danger-bg: oklch(0.948 0.027 9);
+    --danger-fg: oklch(0.512 0.176 16.7);
+    --info-bg: oklch(0.953 0.023 250.1);
+    --info-fg: oklch(0.45 0.147 255.6);
+    --badge-neutral: oklch(0.95 0.008 240);
+    --badge-neutral-foreground: oklch(0.4 0.03 250);
+    --tone-blue-bg: oklch(0.952 0.02 243.4);
+    --tone-blue-fg: oklch(0.507 0.164 255.3);
+    --tone-teal-bg: oklch(0.955 0.012 258);
+    --tone-teal-fg: oklch(0.45 0.05 258);
+    --tone-green-bg: oklch(0.951 0.027 160.9);
+    --tone-green-fg: oklch(0.517 0.121 157.1);
+    --tone-amber-bg: oklch(0.961 0.034 78.7);
+    --tone-amber-fg: oklch(0.533 0.117 65.1);
+    --tone-rose-bg: oklch(0.947 0.025 355.3);
+    --tone-rose-fg: oklch(0.545 0.173 6.8);
+    --tone-violet-bg: oklch(0.941 0.025 301.1);
+    --tone-violet-fg: oklch(0.523 0.142 299);
+    --tone-sky-bg: oklch(0.96 0.02 225);
+    --tone-sky-fg: oklch(0.47 0.1 232);
+    --tone-orange-bg: oklch(0.96 0.03 55);
+    --tone-orange-fg: oklch(0.5 0.14 48);
+    --tone-green-solid: oklch(0.55 0.14 152);
+    --tone-rose-solid: oklch(0.58 0.2 20);
+    --chart-primary: oklch(0.497 0.167 256.2);
+    --chart-primary-strong: oklch(0.42 0.15 258);
+    --chart-secondary: oklch(0.74 0.1 255);
+    --chart-3: oklch(0.76 0.13 85);
+    --chart-4: oklch(0.6 0.18 25);
+    --chart-5: oklch(0.8 0.02 240);
+    --skeleton: var(--border);
+    --overlay: oklch(0.22 0.06 255 / 0.5);
+    --overlay-mask: oklch(0 0 0 / 0.35);
+    --shadow: 0 0.125rem 0.25rem oklch(0.26 0.06 255 / 0.045);
+    --shadow-button: 0 0.0625rem 0.125rem oklch(0.25 0.03 240 / 0.1);
+    --shadow-popover: 0 0.5rem 1.5rem oklch(0.2 0.04 265 / 0.18);
+    --shadow-float: 0 0.25rem 1rem oklch(0 0 0 / 0.15);
+    --shadow-overlay: 0 1rem 3rem oklch(0.2 0.04 265 / 0.3);
+    --shadow-color: var(--foreground);
+    --tone-blue-solid: var(--tone-blue-fg);
+    --tone-teal-solid: var(--tone-teal-fg);
+    --popover-foreground: var(--foreground);
+    --secondary: var(--surface-2);
+    --secondary-foreground: var(--foreground);
+    --surface-tint: var(--surface-2);
+    --input: var(--card);
+    --brand: var(--primary);
+    --login-brand: var(--sidebar);
+    --login-brand-foreground: var(--sidebar-foreground);
+    --eyebrow: var(--muted-foreground);
+    --badge-success: var(--success-bg);
+    --badge-success-foreground: var(--success-fg);
+    --badge-warning: var(--warning-bg);
+    --badge-warning-foreground: var(--warning-fg);
+    --badge-info: var(--info-bg);
+    --badge-info-foreground: var(--info-fg);
+    --badge-danger: var(--danger-bg);
+    --badge-danger-foreground: var(--danger-fg);
+    --badge-navy: var(--sidebar);
+    --badge-navy-foreground: var(--sidebar-foreground);
+    --module-chip-bg: var(--badge-neutral);
+    --module-chip-fg: var(--badge-neutral-foreground);
+    --status-consultation: var(--info-bg);
+    --status-consultation-fg: var(--info-fg);
+    --status-paid: var(--success-bg);
+    --status-paid-fg: var(--success-fg);
+    --status-unpaid: var(--warning-bg);
+    --status-unpaid-fg: var(--warning-fg);
+    --chart-1: var(--chart-primary);
+    --chart-2: var(--chart-secondary);
+    --shadow-panel: var(--shadow);
+    --shadow-card: var(--shadow);
+
+    background-color: var(--paper);
+    color: var(--paper-ink);
+  }
+
+  /* Uploaded logos and signatures are drawn for paper: they keep a white ground. */
+  html:root[data-theme='dark'] :is(.library-logo, .picture-preview:not([data-empty='true'])) {
+    background-color: var(--paper);
   }
 }

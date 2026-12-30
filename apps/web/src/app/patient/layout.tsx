@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function PatientRootLayout({ children }: { children: ReactNode }) {
-  return <div className="viewport-fill bg-background">{children}</div>;
+  return <div className="bg-background">{children}</div>;
 }

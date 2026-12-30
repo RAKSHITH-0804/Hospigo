@@ -120,7 +120,7 @@ export function RefundDecision({
 
   if (mode === 'idle') {
     return (
-      <div className="flex flex-wrap gap-[var(--space-2)]">
+      <div className="billing-decide-buttons">
         <Button
           type="button"
           variant="success"
@@ -146,7 +146,7 @@ export function RefundDecision({
   const approving = mode === 'approve';
   return (
     <form
-      className="flex flex-col gap-[var(--space-2)]"
+      className="billing-decision-form flex flex-col gap-[var(--space-2)]"
       aria-label={approving ? copy.approveFormLabel : copy.rejectFormLabel}
       onSubmit={(e) => {
         e.preventDefault();
@@ -183,7 +183,19 @@ export function RefundDecision({
           {error}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-[var(--space-2)]">
+      <div className="billing-form-foot">
+        <Button
+          type="button"
+          variant="outline"
+          className="touch-target"
+          disabled={submitting}
+          onClick={() => {
+            setMode('idle');
+            setError(null);
+          }}
+        >
+          {copy.close}
+        </Button>
         <Button
           type="submit"
           variant={approving ? 'success' : 'danger'}
@@ -198,18 +210,6 @@ export function RefundDecision({
                 ? copy.confirmApproveFree
                 : fill(copy.confirmApprove, { amount: amountText })
               : copy.confirmReject}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="touch-target"
-          disabled={submitting}
-          onClick={() => {
-            setMode('idle');
-            setError(null);
-          }}
-        >
-          {copy.close}
         </Button>
       </div>
     </form>

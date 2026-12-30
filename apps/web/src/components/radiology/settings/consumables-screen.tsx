@@ -1,6 +1,8 @@
 'use client';
 
+import { Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
+import { FormActions } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchBox } from '@/components/ui/search-box';
@@ -28,6 +31,7 @@ const copy = staffCopy.radiology.consumables;
 const kinds = staffCopy.radiology.consumableKinds;
 const reasons = staffCopy.radiology.errors.reasons;
 const paging = staffCopy.pagination;
+const heading = staffCopy.settings.pageHeadings.radiologyConsumables ?? '';
 
 type Dialog =
   { mode: 'add' } | { mode: 'edit'; row: ConsumableRow } | { mode: 'adjust'; row: ConsumableRow };
@@ -276,7 +280,7 @@ export function ConsumablesScreen({
                 {canAdjust ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="link"
                     size="sm"
                     aria-haspopup="dialog"
                     aria-label={`${r.name}: ${copy.adjust}`}
@@ -288,7 +292,7 @@ export function ConsumablesScreen({
                 {canManage ? (
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="link"
                     size="sm"
                     aria-haspopup="dialog"
                     aria-label={`${r.name}: ${copy.edit}`}
@@ -319,42 +323,29 @@ export function ConsumablesScreen({
           : '';
 
   return (
-    <div className="section-stack">
-      <div className="cluster">
+    <div className="rad-list rad-settings">
+      <div className="ui-panel-head">
+        <CardHeading className="ui-panel-title">{heading}</CardHeading>
         {canManage ? (
-          <Button type="button" onClick={() => open({ mode: 'add' })}>
-            {copy.add}
-          </Button>
+          <div className="rad-head-actions">
+            <Button type="button" onClick={() => open({ mode: 'add' })}>
+              <Plus aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+              {copy.add}
+            </Button>
+          </div>
         ) : null}
       </div>
 
-      <div className="cluster-end">
-        <FilterTabs
-          label={copy.stockLabel}
-          items={lowItems}
-          value={lowOnly}
-          onChange={(value) => {
-            setLowOnly(value as '' | 'low');
-            setPage(1);
-          }}
-        />
-        <SelectField
-          label={copy.kindLabel}
-          hideLabel
-          narrow
-          value={kind}
-          onChange={(event) => {
-            setKind(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">{copy.allKinds}</option>
-          {Object.entries(kinds).map(([code, label]) => (
-            <option key={code} value={code}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
+      <FilterTabs
+        label={copy.stockLabel}
+        items={lowItems}
+        value={lowOnly}
+        onChange={(value) => {
+          setLowOnly(value as '' | 'low');
+          setPage(1);
+        }}
+      />
+      <div className="rad-tools">
         <SearchBox
           label={copy.searchLabel}
           placeholder={copy.searchPlaceholder}
@@ -365,6 +356,24 @@ export function ConsumablesScreen({
             setPage(1);
           }}
         />
+        <div className="rad-inline-select">
+          <SelectField
+            label={copy.kindLabel}
+            hideLabel
+            value={kind}
+            onChange={(event) => {
+              setKind(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">{copy.allKinds}</option>
+            {Object.entries(kinds).map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+        </div>
       </div>
 
       {flash && !dialog ? (
@@ -500,10 +509,7 @@ export function ConsumablesScreen({
                 </>
               )}
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : adjusting ? copy.apply : copy.save}
-              </Button>
+            <FormActions footer>
               <Button
                 type="button"
                 variant="outline"
@@ -512,7 +518,10 @@ export function ConsumablesScreen({
               >
                 {copy.cancel}
               </Button>
-            </div>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : adjusting ? copy.apply : copy.save}
+              </Button>
+            </FormActions>
           </form>
         </Modal>
       ) : null}

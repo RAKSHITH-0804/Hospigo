@@ -117,7 +117,7 @@ function ReverseEntryDialog({
   }
 
   return (
-    <Modal form size="small" title={title} onClose={close}>
+    <Modal form title={title} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">
@@ -133,7 +133,10 @@ function ReverseEntryDialog({
             setReason(e.target.value);
           }}
         />
-        <div className="settings-actions">
+        <div className="settings-actions ipd-dialog-foot">
+          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
+            {staffCopy.ipd.setup.cancel}
+          </Button>
           <Button
             type="submit"
             // red only for the one that changes the bill at once
@@ -142,9 +145,6 @@ function ReverseEntryDialog({
             className="touch-target"
           >
             {change.saving ? staffCopy.ipd.admit.saving : action}
-          </Button>
-          <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
-            {staffCopy.ipd.setup.cancel}
           </Button>
         </div>
       </form>
@@ -196,7 +196,7 @@ function VisitAmountDialog({
   }
 
   return (
-    <Modal form size="small" title={copy.title} onClose={close}>
+    <Modal form title={copy.title} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         <p className="type-label">
@@ -225,12 +225,12 @@ function VisitAmountDialog({
             setReason(e.target.value);
           }}
         />
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : copy.action}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : copy.action}
           </Button>
         </div>
       </form>
@@ -351,7 +351,12 @@ function AddEntry({
 
   return (
     <IpdCard title={copy.addTitle} hint={copy.addHint}>
-      <form ref={fields.box} className="section-stack" noValidate onSubmit={(e) => void submit(e)}>
+      <form
+        ref={fields.box}
+        className="section-stack ipd-tally-form"
+        noValidate
+        onSubmit={(e) => void submit(e)}
+      >
         {error ? <Alert tone="danger">{error}</Alert> : null}
         <div className="form-grid">
           <DateTimePicker
@@ -406,7 +411,7 @@ function AddEntry({
             {copy.priceOfDate}
           </p>
         ) : null}
-        <div>
+        <div className="ipd-tally-foot">
           <Button type="submit" disabled={saving} className="touch-target">
             {saving ? staffCopy.ipd.admit.saving : copy.add}
           </Button>

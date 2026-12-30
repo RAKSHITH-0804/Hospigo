@@ -27,17 +27,19 @@ export default async function CardTestPage() {
     return <EmptyState title={copy.notFoundTitle} description={copy.notFoundDescription} />;
   }
   return (
-    <PrintStage
-      template={template}
-      items={sampleItems([...DOC_FIELD_ORDER.PATIENT_CARD], hospitalName)}
-      images={{ LOGO: logoImageId }}
-      title={copy.testTitle}
-      description={`${copy.testDescription} ${fill(copy.sizeNote, {
-        width: String(template.pageWidthMm),
-        height: String(template.pageHeightMm),
-      })}`}
-      backHref="/app/settings/printing"
-      printLabel={copy.print}
-    />
+    <div className="pr-cardtest">
+      <PrintStage
+        template={template}
+        items={sampleItems([...DOC_FIELD_ORDER.PATIENT_CARD], hospitalName)}
+        images={{ LOGO: logoImageId }}
+        title={copy.testTitle}
+        description={`${copy.testDescription} ${fill(copy.sizeNote, {
+          width: String(template.pageWidthMm),
+          height: String(template.pageHeightMm),
+        })}`}
+        backHref="/app/settings/printing"
+        printLabel={copy.print}
+      />
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import {
   Boxes,
   ClipboardCheck,
   ClipboardList,
-  LayoutDashboard,
+  LayoutGrid,
   Pill,
   PackagePlus,
   Receipt,
@@ -38,7 +38,7 @@ const RX_BADGE_REFRESH_MS = 60_000;
 
 /** One small icon per item, used only by the icon-only sidebar. */
 const ICONS: Record<string, LucideIcon> = {
-  dashboard: LayoutDashboard,
+  dashboard: LayoutGrid,
   inbox: ClipboardList,
   newSale: ShoppingCart,
   bills: Receipt,

@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { DashboardInsights } from '@/components/dashboard/dashboard-insights';
@@ -25,14 +26,16 @@ export default async function StaffDashboardPage({
   const all = params?.branch === 'ALL' && session.canSwitchBranch === true;
 
   return (
-    <div className="stack gap-[var(--space-3)]">
+    <div className="dash-home">
       {unavailable ? (
-        <p role="status" className="type-label text-destructive">
+        <p role="status" className="dash-notice tone-rose">
+          <CircleAlert aria-hidden="true" />
           {sessionConfig.errorModuleUnavailable}
         </p>
       ) : null}
       {noPermission ? (
-        <p role="status" className="type-label text-destructive">
+        <p role="status" className="dash-notice tone-rose">
+          <CircleAlert aria-hidden="true" />
           {sessionConfig.errorNoPermission}
         </p>
       ) : null}
@@ -40,12 +43,20 @@ export default async function StaffDashboardPage({
         displayName={session.displayName}
         branchName={session.activeBranchName?.trim() || '—'}
         hospitalName={session.hospitalName?.trim() || staffCopy.brand}
+        actions={
+          session.canSwitchBranch === true ? (
+            <AllBranchesToggle href="/app" active={all} note={false} />
+          ) : undefined
+        }
       />
-      {session.canSwitchBranch === true ? <AllBranchesToggle href="/app" active={all} /> : null}
+      {all ? <p className="dash-branch-note">{staffCopy.allBranches.note}</p> : null}
+      {/* the key draws it again when the toggle changes, so the numbers match the choice */}
       <DashboardInsights
+        key={all ? 'all' : 'one'}
         allBranches={all}
         permissions={session.permissions ?? []}
         billingOn={(session.enabledModules ?? []).some((m) => m.code === BILLING_MODULE)}
+        modules={(session.enabledModules ?? []).map((m) => m.code)}
       />
     </div>
   );

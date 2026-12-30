@@ -114,7 +114,9 @@ describe('VitalsForm', () => {
         ],
       }),
     ]);
-    expect(screen.getByText('Pulse (bpm)')).toBeTruthy();
+    // the tile shows the name, the box and then the unit under it (approved design)
+    expect(screen.getByText('Pulse')).toBeTruthy();
+    expect(screen.getByText('bpm')).toBeTruthy();
     expect(
       (screen.getByLabelText(`${PULSE.name}: ${copy.newValue}`) as HTMLInputElement).value,
     ).toBe('130');
@@ -228,7 +230,9 @@ describe('VitalsForm', () => {
     expect(screen.getByText(copy.readOnlyNote)).toBeTruthy();
     expect(screen.queryByLabelText('Pulse: New value')).toBeNull();
     expect(screen.queryByRole('button', { name: copy.save })).toBeNull();
-    expect(screen.getByText('72 bpm')).toBeTruthy();
+    // the reading large, its unit small under it (approved design)
+    expect(screen.getByText('72')).toBeTruthy();
+    expect(screen.getByText('bpm')).toBeTruthy();
   });
 
   it('says so when the hospital has no vitals fields', () => {

@@ -65,6 +65,28 @@ describe('Back button history', () => {
     }
   });
 
+  it('a settings page goes back to the hub, or to the page the person came from', () => {
+    const page = '/app/settings/prices';
+    expect(backTarget([page], page)).toBe('/app/settings');
+    expect(backTarget(['/app/settings', '/app/settings/tests', page], page)).toBe('/app/settings');
+    expect(backTarget(['/app/pharmacy', page], page)).toBe('/app/pharmacy');
+    expect(backTarget(['/app/settings'], '/app/settings')).toBe('/app');
+  });
+
+  it('Back between settings pages and the hub does not bounce', () => {
+    // a settings page opened from the search, then another one: the hub was never visited
+    let stack = recordPage([], '/app/patients', false);
+    stack = recordPage(stack, '/app/settings/prices', false);
+    stack = recordPage(stack, '/app/settings/tests', false);
+    expect(backTarget(stack, '/app/settings/tests')).toBe('/app/settings');
+    stack = recordPage(stack, '/app/settings', true);
+    expect(backTarget(stack, '/app/settings')).toBe('/app/patients');
+    stack = recordPage(stack, '/app/patients', true);
+    expect(stack).toEqual(['/app/patients']);
+    // opened directly: from the hub there is only the parent page
+    expect(backTarget(['/app/settings/prices', '/app/settings'], '/app/settings')).toBe('/app');
+  });
+
   it('Back from a page whose parent is also its own earlier page does not bounce', () => {
     let stack = recordPage([], '/app/opd', false);
     stack = recordPage(stack, '/app/opd/visits/v1/consult', false);

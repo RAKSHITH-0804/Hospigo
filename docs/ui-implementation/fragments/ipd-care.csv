@@ -1,0 +1,56 @@
+screen_id,status,evidence
+IPD-001,verified,light-390-_app_ipd.png (tabs on phone); light-1366-_app_ipd.png (sidebar children)
+IPD-002,verified,light-1366/390-_app_ipd.png; 320/768/1024/1920 no overflow; dark-390/768 nurse shots show no permission only
+IPD-003,verified,light-1366-_app_ipd_beds.png; light-768-_app_ipd_beds.png; light-1920-_app_ipd_beds.png
+IPD-004,verified,light-1366-dlg-allot.png; dark-390-dlg-allot.png
+IPD-005,verified,light-1366/390-_app_ipd_admissions.png; light-1024
+IPD-006,verified,light-1366-_app_ipd_admissions_new.png; light-320-_app_ipd_admissions_new.png
+IPD-007,implemented,recovery view not triggered; shared design
+IPD-009,verified,"light-1366-dlg-allot.png (category picker); free-bed grid used to admit, shared styles"
+IPD-010,verified,light-1366-_app_ipd_admissions_<id>.png; light-390; context band added
+IPD-011,verified,x-orders.png; dark-390-tab-orders.png
+IPD-012,verified,light-1366-dlg-order.png; dark-390-dlg-order.png
+IPD-013,implemented,no outpatient test to move in seed data
+IPD-014,verified,x-orderdlg-cancel.png
+IPD-015,implemented,no lab order offered Mark done in this data
+IPD-016,verified,light-1366-tab-earlier.png (empty state)
+IPD-024,verified,light-1366-tab-tally.png; dark-390-tab-tally.png
+IPD-025,implemented,dialog not opened
+IPD-026,implemented,dialog not opened
+IPD-027,verified,light-1366-dlg-transfer.png; dark-390-dlg-transfer.png
+IPD-028,verified,light-1366-dlg-billing.png
+IPD-029,verified,light-1366-dlg-edit.png; dark-390-dlg-edit.png
+IPD-030,verified,light-1366-dlg-time.png
+IPD-031,verified,light-1366-dlg-cancel.png; dark-390-dlg-cancel.png
+IPD-032,implemented,seeded receptionist has no IPD permission on this stack
+IPD-033,verified,light-1024-_app_ipd_refunds.png
+IPD-036,implemented,no cancel request waiting
+IPD-037,verified,light-1024-_app_ipd_tally.png (non-doctor state only; signing list not seen)
+IPD-038,implemented,no visiting doctor login on this stack
+IPD-039,verified,light-1024-_app_ipd_reports.png (empty state)
+IPD-040,not-applicable,"deprecated address, redirect only"
+IPD-041,verified,"light-1366-setup.png; review: top/light-768 and 320/390 settings ipd-setup (the 768 top-bar overflow is fixed)"
+IPD-042,verified,light-1366-dlg-cat.png
+IPD-043,verified,light-1366-dlg-rate.png; dark-390-dlg-rate.png
+IPD-044,verified,light-1366-dlg-ward.png; dark-390-dlg-ward.png
+IPD-045,verified,light-1366-dlg-beds.png
+IPD-046,implemented,bed switch off dialog not opened
+IPD-047,verified,x-dlg-remove.png
+IPD-048,verified,light-1366-dlg-fee.png
+IPD-049,verified,"light-1366-dlg-fee.png (card behind, empty)"
+IPD-050,verified,"review dlg/light-390-Add_procedure.png (add only; rename and price dialogs not opened)"
+IPD-051,implemented,"review dlg/light-390-Move_from_lab_tests.png shows step 1 only; step 2 not seen"
+IPD-052,verified,light-1366-setup.png
+IPD-053,verified,light-1366-setup.png
+IPD-054,implemented,card below the captured area
+IPD-055,implemented,dialog not opened
+IPD-057,verified,light-1366-_print_ipd_admissions_<id>_slip.png; 320-1920 no overflow
+IPD-060,implemented,"radiology work list, radiology area"
+IPD-061,implemented,notification bell is shared shell
+IPD-062,implemented,home dashboard is the dashboard area
+IPD-063,implemented,patient profile is the patients area
+IPD-064,implemented,OPD page alert is the OPD area
+IPD-065,not-applicable,"planned, not built"
+SET-046,verified,light-1366-setup.png; light-390-_app_settings_ipd_setup.png
+NEW-ipd-care-1,implemented,"IPD loading skeletons (app/app/ipd/**/loading.tsx): shared design, not captured"
+NEW-ipd-care-2,implemented,"Add many rooms at once block in IPD setup: seen in light-390 setup shot, not exercised"

@@ -1,0 +1,379 @@
+screen_id,module,screen_name,kind,route,source_status,status,evidence
+IPD-001,IPD,IPD section tabs,view,/app/ipd/*,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-002,IPD,IPD dashboard,page,/app/ipd,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-003,IPD,Bed board,page,/app/ipd/beds,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-004,IPD,Allot a bed (dialog),dialog,/app/ipd/beds,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-005,IPD,Admissions list,page,/app/ipd/admissions,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-006,IPD,New admission,page,/app/ipd/admissions/new,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-007,IPD,Admitted but deposit not saved (recovery view),view,/app/ipd/admissions/new,Fully implemented,blocked,no capture of recovery view
+IPD-009,IPD,Bed picker,view,/app/ipd/admissions/new,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-010,IPD,Patient file: Overview tab,tab,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-011,IPD,Patient file: Orders tab,tab,/app/ipd/admissions/[id],Partially implemented,done,sheets ipd 1366+390 light+dark
+IPD-012,IPD,Order tests and scans (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-013,IPD,Move outpatient test to admission (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-014,IPD,Cancel order / ask to cancel order (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-015,IPD,Mark test done (confirm),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-016,IPD,Patient file: Earlier results tab,tab,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-017,IPD,Patient file: Charges tab,tab,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-018,IPD,Add charge (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-019,IPD,Give discount (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-020,IPD,Reverse charge or discount (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-021,IPD,Take deposit (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-022,IPD,Request refund (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-023,IPD,Refund now (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-024,IPD,Patient file: Billing tally tab,tab,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-025,IPD,Remove / take back / take off tally entry (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-026,IPD,Change visit amount (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-027,IPD,Transfer bed (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-028,IPD,Change billing type (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-029,IPD,Edit admission details (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-030,IPD,Correct admission time (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-031,IPD,Cancel admission (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-032,IPD,Ask to cancel admission (dialog),dialog,/app/ipd/admissions/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-033,IPD,IPD approvals,page,/app/ipd/refunds,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-034,IPD,Approve refund (dialog),dialog,/app/ipd/refunds,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-035,IPD,Decline refund (dialog),dialog,/app/ipd/refunds,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-036,IPD,Approve or decline cancel request (dialog),dialog,/app/ipd/refunds,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-037,IPD,Billing tally to sign,page,/app/ipd/tally,Fully implemented,needs-data,captured as Super Admin only; table never seen
+IPD-038,IPD,Visiting doctor: my patients,view,/app/ipd/tally,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-039,IPD,New inpatient scan reports,page,/app/ipd/reports,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-040,IPD,Old IPD setup address,view,/app/ipd/setup,Deprecated,not-applicable,deprecated redirect address
+IPD-041,IPD,IPD setup (settings),page,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-042,IPD,Add / edit room category (dialog),dialog,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-043,IPD,Change room rate (dialog),dialog,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-044,IPD,Add / edit ward or room (dialog),dialog,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-045,IPD,Add beds (dialog),dialog,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-046,IPD,Bed switch off / remove (dialog),dialog,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-047,IPD,Remove category or ward (confirm),dialog,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-048,IPD,Consultant visit fee (dialog),dialog,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-049,IPD,Procedures card,view,/app/settings/ipd-setup,Fully implemented,partly,"capture shows top of IPD setup, procedures card not in view"
+IPD-050,IPD,Add / rename / price procedure (dialogs),dialog,/app/settings/ipd-setup,Fully implemented,partly,only Add procedure dialog captured
+IPD-051,IPD,Move lab test to procedures (2 steps),wizard-step,/app/settings/ipd-setup,Fully implemented,partly,only confirm step captured
+IPD-052,IPD,IP number restart card,view,/app/settings/ipd-setup,Fully implemented,partly,IP number restart card not in captured area
+IPD-053,IPD,"Refund-alone limit, back-dating and earlier-results cards",view,/app/settings/ipd-setup,Fully implemented,partly,refund limit and back-date cards not in captured area
+IPD-054,IPD,Visiting doctors card,view,/app/settings/ipd-setup,Fully implemented,partly,visiting doctors card not in captured area
+IPD-055,IPD,Link / unlink visiting doctor login (dialog),dialog,/app/settings/ipd-setup,Fully implemented,partly,only Unlink captured
+IPD-056,IPD,"Deposit receipt (print, A5)",print,/print/ipd/receipts/[id],Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-057,IPD,"Admission slip (print, A5)",print,/print/ipd/admissions/[id]/slip,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-058,IPD,Billing module: IPD deposit receipts list,view,/app/billing/bills?list=deposits,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-059,IPD,Billing module: inpatient deposit refunds section,view,/app/billing/refunds,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-060,IPD,Radiology work list: inpatient scan / Not done,view,/app/radiology/worklist,Fully implemented,partly,dialog footer below fold at 1366
+IPD-061,IPD,Notification bell: IPD items,view,(app shell),Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-062,IPD,Home dashboard: IPD attention items,view,/app,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-063,IPD,Patient profile: IPD deposits card,view,/app/patients/[id],Partially implemented,done,sheets ipd 1366+390 light+dark
+IPD-064,IPD,Doctor OPD page: own inpatient report alert,view,/app/opd,Fully implemented,done,sheets ipd 1366+390 light+dark
+IPD-065,IPD,"Planned: discharge, final bill, IPD sheets and nursing",view,none,Planned,not-applicable,"planned, no screen yet"
+OPD-001,OPD,OPD queue,page,/app/opd,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-002,OPD,Waiting/Completed/All tabs and doctor filter,tab,/app/opd,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-003,OPD,Report review strip,view,/app/opd,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-004,OPD,Edit reception symptoms (inline in queue),view,/app/opd,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-005,OPD,Raise report review (from queue),dialog,/app/opd,Fully implemented,done,Re-captured with console logging: the error badge did not return
+OPD-006,OPD,New visit (bill and token),page,/app/patients/[id]/visits/new,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-007,OPD,Payment lines (split payment),view,/app/patients/[id]/visits/new,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-008,OPD,Visit created (after cash),view,/app/patients/[id]/visits/new?visit=<id>,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-009,OPD,Vitals,page,/app/opd/visits/[id]/vitals,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-010,OPD,Consultation,page,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-011,OPD,Vitals band in consultation,view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-012,OPD,Consultation notes (type mode) and follow-up,view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-013,OPD,Pen writing page,view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd 4 variants; pad stays white in dark; 1366 capture cut above Save row
+OPD-014,OPD,Prescription editor,view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-015,OPD,Tests (orders) box,view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-016,OPD,Previous visits list,view,/app/opd/visits/[id]/consult,Fully implemented,blocked,No compare pictures
+OPD-017,OPD,Scans for this visit,view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-018,OPD,Report review context,view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-019,OPD,"Completed consultation (locked), amendments and addenda",view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-020,OPD,Complete consultation confirmation,dialog,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-021,OPD,Start consultation state (waiting visit),view,/app/opd/visits/[id]/consult,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-022,OPD,Visit tests and bills,page,/app/opd/visits/[id]/tests,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-023,OPD,Tests to bill (moved),page,/app/opd/tests,Deprecated,blocked,No compare pictures
+OPD-024,OPD,OPD refund requests (outside Billing),page,/app/opd/refund-requests,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-025,OPD,Prescription print,print,/print/opd/visits/[id]/prescription,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-026,OPD,Patient report print,print,/print/opd/visits/[id]/report,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-027,OPD,Consultation fee receipt print,print,/print/opd/visits/[id]/receipt,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-028,OPD,Tests receipt print,print,/print/opd/visits/[id]/tests/[billId]/receipt,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-101,Patients (OPD),Patients list and search,page,/app/patients,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-102,Patients (OPD),Patient quick view panel,drawer,/app/patients,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-103,Patients (OPD),"Row actions (New visit, Print, Edit)",view,/app/patients,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-104,Patients (OPD),Register patient,page,/app/patients/new,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-105,Patients (OPD),Edit patient,page,/app/patients/[id]/edit,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-106,Patients (OPD),Same phone number strip,view,/app/patients/new,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-107,Patients (OPD),Possible duplicate patient warning,view,/app/patients/new,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-108,Patients (OPD),Patient record (header and tabs),page,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-109,Patients (OPD),Record: Overview tab,tab,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-110,Patients (OPD),Print menu,dialog,/app/patients,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-111,Patients (OPD),Record: Clinical history block,view,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-121,Patients (OPD),Patient file label,print,/print/patients/[id]/card,Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-113,Patients (OPD),Record: Visits tab,tab,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-114,Patients (OPD),Edit symptoms inline editor,view,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-115,Patients (OPD),Consultation summary window,dialog,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-116,Patients (OPD),Record: Bills tab,tab,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-117,Patients (OPD),Refund or cancel-visit request window,dialog,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-118,Patients (OPD),Record: Reports tab,tab,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+OPD-120,Patients (OPD),Report review window,dialog,/app/patients/[id],Fully implemented,done,sheets opd / patients-opd 1366+390 light+dark
+BIL-001,Investigations,Investigations (tab switcher),page,/app/investigations,Fully implemented,done,sheets investigations 4 variants
+BIL-002,Investigations,Tests to bill (tab),tab,/app/investigations,Fully implemented,done,sheets investigations 4 variants
+BIL-003,Investigations,"Test bill panel (take payment, paid, declined)",view,/app/investigations,Fully implemented,done,sheets investigations 4 variants
+BIL-004,Investigations,New scan order window,dialog,/app/investigations,Fully implemented,done,sheets investigations 4 variants
+BIL-005,Investigations,Receipts (tab),tab,/app/investigations?tab=receipts,Fully implemented,done,sheets investigations 4 variants
+BIL-007,Investigations,Scan status (tab),tab,/app/investigations?tab=status,Fully implemented,done,sheets investigations 4 variants
+BIL-012,Investigations,Investigation bill receipt,print,/print/investigations/bills/[id]/receipt,Fully implemented,partly,no-refund note overprints Total line; 390 receipt scaled unreadably small
+BIL-008,Lab,Lab route (redirect),page,/app/lab,Deprecated,done,sheets lab 4 variants (redirect)
+BIL-020,Billing,Billing landing and section tabs,page,/app/billing,Fully implemented,done,sheets billing 4 variants
+BIL-021,Billing,Daily collection report,tab,/app/billing/collection,Fully implemented,done,sheets billing 4 variants
+BIL-022,Billing,"Collection report print, PDF, CSV, Excel",print,/app/billing/collection,Fully implemented,done,sheets billing 4 variants
+BIL-023,Billing,Bills tab: list chooser and consultation bills,tab,/app/billing/bills,Fully implemented,done,sheets billing 4 variants
+BIL-024,Billing,Bills: tests and scans receipts list,view,/app/billing/bills?list=tests,Fully implemented,done,sheets billing 4 variants
+BIL-025,Billing,Bills: pharmacy bills list,view,/app/billing/bills?list=pharmacy,Fully implemented,done,sheets billing 4 variants
+BIL-026,Billing,Bills: IPD deposit receipts,view,/app/billing/bills?list=deposits,Fully implemented,done,sheets billing 4 variants
+BIL-011,Billing,Refunds and approvals: OPD requests,tab,/app/billing/refunds,Fully implemented,done,sheets billing 4 variants
+BIL-013,Billing,Refund decision (approve / reject inline),view,/app/billing/refunds,Fully implemented,done,sheets billing 4 variants
+BIL-027,Billing,Refunds and approvals: inpatient deposit refunds,view,/app/billing/refunds,Fully implemented,done,sheets billing 4 variants
+BIL-028,Billing,Refunds and approvals: pharmacy returns,view,/app/billing/refunds,Fully implemented,done,sheets billing 4 variants
+BIL-030,Billing,Dues (pharmacy),tab,/app/billing/dues,Fully implemented,done,sheets billing 4 variants
+BIL-031,Billing,Customer dues and take payment windows,dialog,/app/billing/dues,Fully implemented,done,sheets billing 4 variants
+BIL-010,Billing,Payment lines (split payment box),view,/app/investigations,Fully implemented,done,sheets billing 4 variants
+SET-001,Settings,Settings index redirect,view,/app/settings,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-002,Administration,Administration index redirect,view,/app/administration,Fully implemented,done,sheets administration 1366+390 light+dark
+SET-003,Settings,Settings/Administration section frame,view,/app/settings/[section],Fully implemented,done,sheets settings 1366+390 light+dark
+SET-004,Settings,Branding (hospital logo),page,/app/settings/branding,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-005,Settings,Printing (print designer),page,/app/settings/printing,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-006,Settings,Print preview view,tab,/app/settings/printing,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-007,Settings,Design canvas and ribbon,tab,/app/settings/printing,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-008,Settings,Print values,page,/app/settings/print-values,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-009,Settings,Add/Edit print value dialog,dialog,/app/settings/print-values,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-010,Settings,Print library (choose design and logo),page,/app/settings/print-library,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-011,Settings,Design preview dialog,dialog,/app/settings/print-library,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-012,Administration,Staff list,page,/app/administration/staff,Fully implemented,done,sheets administration 1366+390 light+dark
+SET-013,Administration,Employee code format card,view,/app/administration/staff,Fully implemented,done,sheets administration 1366+390 light+dark
+SET-014,Administration,Add/Edit staff dialog,dialog,/app/administration/staff,Fully implemented,done,sheets administration 4 variants; fields lack required asterisks (minor)
+SET-015,Administration,Promotion (admin role) confirmation,dialog,/app/administration/staff,Fully implemented,done,sheets administration 4 variants
+SET-016,Administration,Switch-off confirm,dialog,/app/administration/staff,Fully implemented,done,sheets administration 1366+390 light+dark
+SET-017,Administration,Roles list,page,/app/administration/roles,Fully implemented,done,sheets administration 1366+390 light+dark
+SET-018,Administration,Add/Edit role dialog,dialog,/app/administration/roles,Fully implemented,done,sheets administration 4 variants; fields lack required asterisks (minor)
+SET-019,Administration,Doctors list,page,/app/administration/doctors,Fully implemented,done,sheets administration 1366+390 light+dark
+SET-020,Administration,Edit doctor dialog (details and signature),dialog,/app/administration/doctors,Fully implemented,done,sheets administration 4 variants
+SET-021,Administration,Doctor availability dialog,dialog,/app/administration/doctors,Fully implemented,done,sheets administration 4 variants
+SET-022,Administration,Doctor leave requests dialog,dialog,/app/administration/doctors,Fully implemented,done,sheets administration 1366+390 light+dark
+SET-023,Settings,Patient registration fields,page,/app/settings/patient-registration,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-024,Settings,Add custom field form,view,/app/settings/patient-registration,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-025,Settings,Edit custom field panel,view,/app/settings/patient-registration,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-026,Settings,Patient numbers (UHID),page,/app/settings/patient-numbers,Fully implemented,done,"Buttons side by side at touch size on a phone, re-captured after the fix"
+SET-027,Settings,UHID format designer card,view,/app/settings/patient-numbers,Fully implemented,done,"Same page and component as SET-026, re-checked through it"
+SET-028,Settings,UHID start number card,view,/app/settings/patient-numbers,Fully implemented,done,"Same page and component as SET-026, re-checked through it"
+SET-029,Settings,OPD rules,page,/app/settings/opd-rules,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-030,Settings,Vitals fields,page,/app/settings/vitals-fields,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-031,Settings,Add/Edit vitals field dialog,dialog,/app/settings/vitals-fields,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-032,Settings,Tests (category and modality),page,/app/settings/tests,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-033,Settings,Edit test dialog,dialog,/app/settings/tests,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-034,Settings,Radiology suggestions panel and move confirm,view,/app/settings/tests,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-035,Settings,Prices,page,/app/settings/prices,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-036,Settings,Price editor (inline),view,/app/settings/prices,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-037,Settings,Price history panel,view,/app/settings/prices,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-038,Settings,Payment modes,page,/app/settings/payment-modes,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-039,Settings,Add/Edit payment mode dialog,dialog,/app/settings/payment-modes,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-040,Settings,Bill numbers (number series),page,/app/settings/bill-numbers,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-041,Settings,Number format dialog,dialog,/app/settings/bill-numbers,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-042,Settings,Start number dialog,dialog,/app/settings/bill-numbers,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-043,Settings,IP number reset dialog,dialog,/app/settings/bill-numbers,Fully implemented,needs-data,No app capture: count rule locked in seeded hospital; reference only
+SET-044,Settings,Upload lists (Excel imports),page,/app/settings/upload-lists,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-045,Settings,Upload batch preview and result,wizard-step,/app/settings/upload-lists,Fully implemented,done,sheets settings 1366+390 light+dark
+SET-046,IPD,IPD setup,page,/app/settings/ipd-setup,Fully implemented,done,sheets ipd 4 variants
+SET-047,Pharmacy,Pharmacy profile,page,/app/settings/pharmacy-profile,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+SET-048,Pharmacy,Pharmacy licences,page,/app/settings/pharmacy-licences,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+SET-049,Pharmacy,Pharmacy numbering,page,/app/settings/pharmacy-numbering,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+SET-050,Pharmacy,Pharmacy billing rules,page,/app/settings/pharmacy-rules,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+SET-051,Pharmacy,Pharmacy prescription validity,page,/app/settings/pharmacy-prescriptions,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+SET-052,Pharmacy,Pharmacy expiry warning,page,/app/settings/pharmacy-stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+SET-053,Pharmacy,Pharmacy order settings,page,/app/settings/pharmacy-orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+SET-054,Radiology,Radiology scans and prices,page,/app/settings/radiology-scans,Fully implemented,done,sheets radiology 4 variants
+SET-055,Radiology,Radiology contrast and film items,page,/app/settings/radiology-consumables,Fully implemented,done,sheets radiology 4 variants
+SET-056,Radiology,Radiology options (report sending),page,/app/settings/radiology-options,Fully implemented,done,sheets radiology 4 variants
+PH-001,Pharmacy,Pharmacy dashboard,page,/app/pharmacy,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-002,Pharmacy,Setup checklist card,view,/app/pharmacy,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-003,Pharmacy,Dashboard medicine stock search,view,/app/pharmacy,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-004,Pharmacy,Pharmacy mode sidebar and tab page shell,view,/app/pharmacy,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-010,Pharmacy,Prescriptions inbox,tab,/app/pharmacy?tab=inbox,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-011,Pharmacy,Prescription detail and dispensing dialog,dialog,/app/pharmacy?tab=inbox,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-012,Pharmacy,Prescription view log,view,/app/pharmacy?tab=inbox,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-013,Pharmacy,Prescription print,print,/app/pharmacy/prescriptions/[id]/print,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-020,Pharmacy,Counter (new sale),page,/app/pharmacy/counter,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-021,Pharmacy,Counter filled from a prescription,view,/app/pharmacy/counter?rx=<id>,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-022,Pharmacy,Schedule register details dialog,dialog,/app/pharmacy/counter,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-023,Pharmacy,Sale complete panel,view,/app/pharmacy/counter,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-024,Pharmacy,Counter batch chooser,view,/app/pharmacy/counter,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-025,Pharmacy,Counter payment and credit panel,view,/app/pharmacy/counter,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-026,Pharmacy,Counter customer panel,view,/app/pharmacy/counter,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-030,Pharmacy,Bills list,tab,/app/pharmacy?tab=bills,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-031,Pharmacy,Bill detail dialog,dialog,/app/pharmacy?tab=bills,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-032,Pharmacy,Bill print,print,/app/pharmacy/bills/[id]/print,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-040,Pharmacy,Return items of a bill,page,/app/pharmacy/returns/new?sale=<id>,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-041,Pharmacy,Refund step,wizard-step,/app/pharmacy/returns/new,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-042,Pharmacy,Return done panel,view,/app/pharmacy/returns/new,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-043,Pharmacy,Returns list (credit notes),tab,/app/pharmacy?tab=returns,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-044,Pharmacy,Credit note print,print,/app/pharmacy/returns/[id]/print,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-050,Pharmacy,Customers list,tab,/app/pharmacy?tab=customers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-051,Pharmacy,Add or edit customer dialog,dialog,/app/pharmacy?tab=customers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-052,Pharmacy,Customer purchases dialog,dialog,/app/pharmacy?tab=customers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-060,Pharmacy,Dues (credit) list,tab,/app/pharmacy?tab=dues,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-061,Pharmacy,Customer dues dialog,dialog,/app/pharmacy?tab=dues,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-062,Pharmacy,Take dues payment dialog,dialog,/app/pharmacy?tab=dues,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-063,Pharmacy,Dues receipt print,print,/app/pharmacy/dues/receipts/[id]/print,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-070,Pharmacy,Offers list,tab,/app/pharmacy?tab=offers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-071,Pharmacy,Add or edit offer dialog,dialog,/app/pharmacy?tab=offers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-080,Pharmacy,Reports,tab,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-081,Pharmacy,Day collection,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-082,Pharmacy,Daily sales,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-083,Pharmacy,Payment modes,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-084,Pharmacy,GST summary,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-085,Pharmacy,Returns report,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-086,Pharmacy,Discounts report,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-087,Pharmacy,Price changes report,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-088,Pharmacy,Schedule register (H1/X),view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-089,Pharmacy,Stock value,view,/app/pharmacy?tab=reports,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-090,Pharmacy,Medicines master,tab,/app/pharmacy?tab=medicines,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-091,Pharmacy,Add or edit medicine dialog,dialog,/app/pharmacy?tab=medicines,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-092,Pharmacy,Missing GST panel,view,/app/pharmacy?tab=medicines#missing-gst,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-093,Pharmacy,Set GST in bulk dialog,dialog,/app/pharmacy?tab=medicines,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-100,Pharmacy,Suppliers,tab,/app/pharmacy?tab=suppliers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-101,Pharmacy,Add or edit supplier dialog,dialog,/app/pharmacy?tab=suppliers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-110,Pharmacy,Stock: shelf view,tab,/app/pharmacy?tab=stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-111,Pharmacy,Stock: batches view,tab,/app/pharmacy?tab=stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-112,Pharmacy,Stock: goods receipts view,tab,/app/pharmacy?tab=stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-113,Pharmacy,Receive goods dialog (purchase entry without order),dialog,/app/pharmacy?tab=stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-114,Pharmacy,Batch detail and adjustment dialog,dialog,/app/pharmacy?tab=stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-115,Pharmacy,Goods receipt detail dialog,dialog,/app/pharmacy?tab=stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-116,Pharmacy,Low stock and near expiry panels,view,/app/pharmacy?tab=stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-120,Pharmacy,Opening stock import,tab,/app/pharmacy?tab=opening,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-121,Pharmacy,Opening stock preview card,view,/app/pharmacy?tab=opening,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-122,Pharmacy,Undo opening stock confirm,dialog,/app/pharmacy?tab=opening,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-130,Pharmacy,Purchase orders list,tab,/app/pharmacy?tab=orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-131,Pharmacy,New or edit purchase order dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-132,Pharmacy,Purchase order detail dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-133,Pharmacy,Cancel or close order confirm,dialog,/app/pharmacy?tab=orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-134,Pharmacy,Receive delivery against order dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-135,Pharmacy,Price history dialog,dialog,/app/pharmacy?tab=orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-136,Pharmacy,Purchase order print,print,/app/pharmacy/purchase-orders/[id]/print,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-140,Pharmacy,Branch transfers list,tab,/app/pharmacy?tab=transfers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-141,Pharmacy,New transfer dialog,dialog,/app/pharmacy?tab=transfers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-142,Pharmacy,Transfer detail and receive dialog,dialog,/app/pharmacy?tab=transfers,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-150,Pharmacy,Stock changes: write off / dispose,tab,/app/pharmacy?tab=changes,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-151,Pharmacy,Write off dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-152,Pharmacy,Dispose expired dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,blocked,No compare pictures
+PH-153,Pharmacy,Returns to supplier list,view,/app/pharmacy?tab=changes,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-154,Pharmacy,New supplier return dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-155,Pharmacy,Supplier return detail dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-156,Pharmacy,Stock count (audit) section,view,/app/pharmacy?tab=changes,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-157,Pharmacy,Stock count dialog,dialog,/app/pharmacy?tab=changes,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-160,Pharmacy,Old upload address,page,/app/pharmacy/upload,Deprecated,blocked,No compare pictures
+PH-170,Pharmacy,Settings: pharmacy business profile,view,/app/settings/pharmacy-profile,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-171,Pharmacy,Settings: drug licences,view,/app/settings/pharmacy-licences,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-172,Pharmacy,Settings: bill numbering,view,/app/settings/pharmacy-numbering,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-173,Pharmacy,Settings: billing rules,view,/app/settings/pharmacy-rules,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-174,Pharmacy,Settings: prescription validity,view,/app/settings/pharmacy-prescriptions,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-175,Pharmacy,Settings: expiring-soon window,view,/app/settings/pharmacy-stock,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-176,Pharmacy,Settings: purchase orders,view,/app/settings/pharmacy-orders,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+PH-180,Pharmacy,Shifts and cash counters,view,none (no screen),Backend only,blocked,No compare pictures
+PH-181,Pharmacy,Department supply sale,view,none (no entry screen),Backend only,blocked,No compare pictures
+PH-182,Pharmacy,Stock availability hint in OPD prescription editor,view,OPD consultation,Fully implemented,done,sheets pharmacy 1366+390 light+dark
+AUTH-001,Authentication,Root redirect,view,/,Fully implemented,done,sheets authentication 4 variants
+AUTH-002,Authentication,"Staff sign in (hospital and Indigo HQ, one form)",page,/login,Fully implemented,done,sheets authentication 4 variants
+AUTH-003,Authentication,Forgot password (Hospital tab / Indigo tab),page,/forgot-password,Fully implemented,done,sheets authentication 4 variants
+AUTH-004,Authentication,Reset password,page,/reset-password,Fully implemented,done,sheets authentication 4 variants
+AUTH-005,Authentication,Activate account,page,/activate,Fully implemented,done,sheets authentication 4 variants
+AUTH-006,Authentication,Invalid or expired link,view,/reset-password,Fully implemented,done,sheets authentication 4 variants
+AUTH-007,Authentication,Forced change password,page,/change-password,Fully implemented,done,sheets authentication 4 variants
+AUTH-008,Authentication,Page not found,view,/not-found,Fully implemented,done,sheets authentication 4 variants
+AUTH-009,Authentication,Post-sign-in landing redirect,view,/app/landing,Fully implemented,done,sheets authentication 4 variants
+PAT-001,Patient portal,Patient sign in - mobile number,wizard-step,/patient/login,Partially implemented,done,sheets patient-portal 4 variants
+PAT-002,Patient portal,Patient sign in - verification code,wizard-step,/patient/login,Partially implemented,partly,code step seen only at 1366 light; other captures show the too-many-attempts mobile step
+PAT-003,Patient portal,Patient home,page,/patient,Placeholder,not-verified,no screenshot of patient home
+PAT-004,Patient portal,Public appointment booking (does not exist),view,none,Planned,excluded,screen does not exist
+SHELL-001,Shared shell,Staff app shell and main sidebar,view,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-002,Shared shell,Mobile navigation drawer,drawer,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-003,Shared shell,Top bar: back button and breadcrumbs,view,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-004,Shared shell,Branch switcher menu,dialog,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-005,Shared shell,Read-only branch chip,view,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-006,Shared shell,Notification bell panel,dialog,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-007,Shared shell,Rise toast (new refund/cancellation),view,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-008,Shared shell,Account (user) menu,dialog,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-009,Shared shell,Pharmacy-mode sidebar,view,/app/pharmacy,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-010,Shared shell,Radiology-mode sidebar,view,/app/radiology,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-011,Shared shell,Settings-mode sidebar,view,/app/settings,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-012,Dashboard,Dashboard,page,/app,Fully implemented,done,sheets dashboard 4 variants; recorded differences only
+SHELL-013,Dashboard,"Dashboard ""All my branches"" toggle",view,/app?branch=ALL,Partially implemented,done,sheets dashboard 4 variants; recorded differences only
+SHELL-023,Shared shell,No-permission / module-off notices,view,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-022,Shared shell,Route loading skeletons,view,/app,Fully implemented,done,sheets shared-shell 1366+390 light+dark
+SHELL-014,Activity log,Hospital activity log,page,/app/activity,Fully implemented,done,sheets activity-log 1366+390 light+dark
+SHELL-015,My profile,My profile (hospital staff),page,/app/profile,Fully implemented,done,sheets my-profile 4 variants
+SHELL-016,My profile,Photo upload and square crop,dialog,/app/profile,Fully implemented,done,sheets my-profile 4 variants
+SHELL-017,My profile,"Change email (address + password, then code)",wizard-step,/app/profile,Fully implemented,done,sheets my-profile 4 variants
+SHELL-018,My profile,Change password with emailed code,wizard-step,/app/profile,Fully implemented,done,sheets my-profile 4 variants
+SHELL-019,My profile,Doctor printed details (+ preview),view,/app/profile,Fully implemented,done,sheets my-profile 4 variants
+SHELL-020,My profile,My leave requests,view,/app/profile,Fully implemented,done,sheets my-profile 4 variants
+SHELL-021,Printing,Patient card test print,print,/app/print/card-test,Fully implemented,done,sheets printing 4 variants; page lacks header icon tile and Printing breadcrumb (minor)
+HQ-001,Indigo HQ console,HQ shell and sidebar,view,/admin,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-002,Indigo HQ console,HQ home: KPIs and hospitals table,page,/admin,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-003,Indigo HQ console,Onboard hospital 1: hospital and branches,wizard-step,/admin/onboard,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-004,Indigo HQ console,Onboard 2: access codes and Super Admin,wizard-step,/admin/onboard,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-005,Indigo HQ console,Onboard 3: modules and create,wizard-step,/admin/onboard,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-006,Indigo HQ console,Onboard done: one-time password and codes,view,/admin/onboard,Fully implemented,not-verified,onboard done screen not captured
+HQ-007,Indigo HQ console,"Hospital page (header, tabs) - Overview tab",page,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-008,Indigo HQ console,Branches tab,tab,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-009,Indigo HQ console,Edit branch / New access code,dialog,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-010,Indigo HQ console,Add branch,dialog,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-011,Indigo HQ console,Modules matrix tab,tab,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-012,Indigo HQ console,Confirm switching a module off,dialog,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-013,Indigo HQ console,Starter masters block,view,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-014,Indigo HQ console,Hospital WhatsApp sender block,view,/admin/hospitals/[id],Partially implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-015,Indigo HQ console,Print design tab,tab,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-016,Indigo HQ console,Terminology tab (read only),tab,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-017,Indigo HQ console,Data upload tab,tab,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-018,Indigo HQ console,Users tab (Super Admins / Admins),tab,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-019,Indigo HQ console,Unsaved module changes guard,dialog,/admin/hospitals/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-020,Indigo HQ console,Template library,page,/admin/library,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-021,Indigo HQ console,HQ print template designer,page,/admin/library/[id],Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-022,Indigo HQ console,Terminology editor,page,/admin/terminology,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-023,Indigo HQ console,HQ employees,page,/admin/employees,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-024,Indigo HQ console,HQ activity log,page,/admin/activity,Partially implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-025,Indigo HQ console,HQ my profile,page,/admin/profile,Fully implemented,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-026,Indigo HQ console,Coming later: System health,page,/admin/health,Placeholder,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-027,Indigo HQ console,Coming later: Imports,page,/admin/imports,Placeholder,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-028,Indigo HQ console,Coming later: Modules,page,/admin/modules,Placeholder,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-029,Indigo HQ console,Coming later: HQ staff,page,/admin/staff,Placeholder,done,sheets indigo-hq-console 1366+390 light+dark
+HQ-030,Indigo HQ console,"Hospital radiology modalities (API only, no web screen)",view,/admin/hospitals/[id],Backend only,excluded,API only; no web screen
+RAD-001,Radiology,Radiology dashboard,page,/app/radiology,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-002,Radiology,Scan work list,page,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-003,Radiology,Work list: To do tab,tab,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-004,Radiology,Work list: Done tab,tab,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-005,Radiology,Scan dialog: perform scan,dialog,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-006,Radiology,Scan dialog: not-done reason,view,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-007,Radiology,Scan dialog: finished scan and report panel,dialog,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-008,Radiology,Report panel: upload file form,view,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-009,Radiology,Report panel: typed report form,view,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-010,Radiology,Report panel: versions list,view,/app/radiology/worklist,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-011,Radiology,Scan reports,page,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-012,Radiology,Reports: To report tab,tab,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-013,Radiology,Reports: Reported tab,tab,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-014,Radiology,Upload report dialog,dialog,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-015,Radiology,New report version dialog,dialog,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-016,Radiology,Type report dialog,dialog,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-017,Radiology,Edit typed report / type new version dialog,dialog,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-018,Radiology,Report versions dialog,dialog,/app/radiology/reports,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-019,Radiology,Radiology totals,page,/app/radiology/totals,Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-020,Radiology,Typed radiology report print sheet,print,/print/radiology/reports/[id],Fully implemented,done,sheets radiology 1366+390 light+dark
+RAD-021,Radiology,"Uploaded report file (view, download, print)",view,/api/staff/radiology/reports/[id]/file,Fully implemented,not-applicable,sheets radiology 1366+390 light+dark
+NEW-auth-portal-profile-print-1,new,,,,,partly,"No reference screen exists; app seen at 1366 and 390, light and dark; dark page is correct after the print-frame fix"
+NEW-billing-1,new,,,,,partly,"No reference screen exists; app seen at 1366 and 390, light and dark; dark page is correct after the print-frame fix"
+NEW-dashboard-1,new,,,,,done,"new/after/NEW-dashboard-1-{1366,390}-{light,dark}.png - not-found card, no reference picture"
+NEW-dashboard-2,new,,,,,not-applicable,/app/landing only redirects and renders nothing
+NEW-dashboard-3,new,,,,,done,"new/after/NEW-dashboard-3-{1366,390}-{light,dark}.png - dashboard frame with the load-error notice; no reference picture"
+NEW-ipd-care-1,new,,,,,not-verified,No comparison row written
+NEW-ipd-care-2,new,,,,,not-verified,No comparison row written
+NEW-opd-1,new,,,,,done,new/after/NEW-opd-1-* | no reference; follows the page/dialog pattern
+NEW-opd-2,new,,,,,done,new/after/NEW-opd-2-* | no reference; follows the page/dialog pattern
+NEW-opd-3,new,,,,,done,new/after/NEW-opd-3-* | no reference; follows the page/dialog pattern
+NEW-patients-1,new,,,,,done,new/after/NEW-patients-1-* | no reference; follows the page/dialog pattern
+NEW-patients-2,new,,,,,done,new/after/NEW-patients-2-* | no reference; follows the page/dialog pattern
+NEW-settings-1,new,,,,,partly,"new/after/NEW-settings-1-*.png | no reference screen; app seen in 4 variants, looks right"
+NEW-settings-2,new,,,,,partly,"new/after/NEW-settings-2-*.png | no reference screen; app seen in 4 variants, looks right"
+NEW-settings-3,new,,,,,partly,"new/after/NEW-settings-3-*.png | no reference screen; app seen in 4 variants, looks right"

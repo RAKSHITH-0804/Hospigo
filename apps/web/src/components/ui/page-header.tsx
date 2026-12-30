@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Breadcrumb, type Crumb } from '@/components/ui/breadcrumb';
 import { HistoryBackButton } from '@/components/ui/history-back-button';
+import { PageIcon } from '@/components/ui/page-icon';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
 import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
@@ -16,9 +17,11 @@ export function PageHeader({
   breadcrumbs,
   className,
   leading,
+  icon = true,
 }: {
   title: string;
-  description?: string;
+  /** Plain words, or a line of facts (see factLine) that wraps only between them. */
+  description?: ReactNode;
   actions?: ReactNode;
   /** Optional back control; hidden when printing via `.no-print`. */
   backHref?: string;
@@ -29,16 +32,18 @@ export function PageHeader({
   className?: string;
   /** Something before the title block (for example the avatar of a person). */
   leading?: ReactNode;
+  /** `false`: no section icon (the dashboard greeting). A name: another section's icon than the address says. */
+  icon?: boolean | string;
 }) {
   return (
-    <header
-      className={cn(
-        'page-header flex flex-wrap items-start justify-between gap-[var(--space-3)]',
-        className,
-      )}
-    >
-      {leading ? <div className="shrink-0">{leading}</div> : null}
-      <div className="min-w-0 flex-1 basis-48">
+    <header className={cn('page-header', className)}>
+      {/* a person's picture, or the icon of the section */}
+      {leading ? (
+        <div className="shrink-0">{leading}</div>
+      ) : icon ? (
+        <PageIcon name={typeof icon === 'string' ? icon : undefined} />
+      ) : null}
+      <div className="page-header-main">
         <WorkspaceEyebrow title={title} />
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <div className="mb-[var(--sp-1)]">
@@ -59,12 +64,10 @@ export function PageHeader({
           ) : backToPrevious ? (
             <HistoryBackButton fallbackHref={backToPrevious} />
           ) : null}
-          <h1 className="type-title font-semibold text-foreground">{title}</h1>
+          <h1 className="type-title text-foreground">{title}</h1>
         </div>
         {description ? (
-          <p className="page-header-text mt-[var(--space-1)] text-muted-foreground">
-            {description}
-          </p>
+          <p className="page-header-text text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="page-header-actions">{actions}</div> : null}

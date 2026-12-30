@@ -25,6 +25,8 @@ import {
   type SupplierRow,
   type SuppliersResponse,
 } from '@/lib/pharmacy/supplier-types';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.suppliers;
 const paging = staffCopy.pagination;
@@ -281,30 +283,41 @@ export function SuppliersScreen({
   const editingRow = editing && editing !== 'new' ? editing : null;
 
   return (
-    <div className="section-stack">
-      <div className="cluster">
-        {canWrite ? (
-          <>
-            <Button type="button" onClick={openAdd}>
-              {copy.add}
-            </Button>
-            <a
-              className="type-label text-primary underline-offset-4 hover:underline"
-              href="/app/settings/upload-lists"
-            >
+    <Panel
+      title={copy.title}
+      table
+      action={
+        <div className="ph-tools">
+          {canWrite ? (
+            <a className="ui-panel-link touch-target" href="/app/settings/upload-lists">
               {copy.upload}
             </a>
-          </>
-        ) : null}
-        <a
-          className="type-label text-primary underline-offset-4 hover:underline"
-          href={PHARMACY_SUPPLIER_ROUTES.export}
-        >
-          {copy.download}
-        </a>
-      </div>
-
-      <div className="cluster-end">
+          ) : null}
+          <a className="ui-panel-link touch-target" href={PHARMACY_SUPPLIER_ROUTES.export}>
+            {copy.download}
+          </a>
+          <SearchBox
+            label={copy.searchLabel}
+            placeholder={copy.searchPlaceholder}
+            value={q}
+            maxLength={60}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+      }
+    >
+      {canWrite ? (
+        <PageActions>
+          <Button type="button" onClick={openAdd}>
+            <NewIcon />
+            {copy.add}
+          </Button>
+        </PageActions>
+      ) : null}
+      <div className="ph-panel-body">
         <FilterTabs
           label={copy.statusLabel}
           items={statusItems}
@@ -314,157 +327,147 @@ export function SuppliersScreen({
             setPage(1);
           }}
         />
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-        />
-      </div>
 
-      {flash && !editing ? (
-        <p
-          role={flash.kind === 'error' ? 'alert' : 'status'}
-          className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
-        >
-          {flash.text}
-        </p>
-      ) : null}
-      {listError ? (
-        <Alert tone="danger">
-          {listError}{' '}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setReloadTick((n) => n + 1)}
+        {flash && !editing ? (
+          <p
+            role={flash.kind === 'error' ? 'alert' : 'status'}
+            className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
           >
-            {copy.retry}
-          </Button>
-        </Alert>
-      ) : null}
+            {flash.text}
+          </p>
+        ) : null}
+        {listError ? (
+          <Alert tone="danger">
+            {listError}{' '}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setReloadTick((n) => n + 1)}
+            >
+              {copy.retry}
+            </Button>
+          </Alert>
+        ) : null}
 
-      {data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">
-          {q || active ? copy.empty : copy.emptyAll}
-        </p>
-      ) : (
-        <div aria-busy={loading || undefined}>
-          <DataTable<SupplierRow>
-            ariaLabel={copy.title}
-            stacksBelow="snug"
-            columns={columns}
-            rows={data.items}
-            stackOnPhone
-          />
-        </div>
-      )}
-      <Pagination
-        page={data.page}
-        totalPages={totalPages}
-        total={data.total}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
+        {data.items.length === 0 ? (
+          <p className="type-label text-muted-foreground">
+            {q || active ? copy.empty : copy.emptyAll}
+          </p>
+        ) : (
+          <div aria-busy={loading || undefined}>
+            <DataTable<SupplierRow>
+              ariaLabel={copy.title}
+              stacksBelow="snug"
+              columns={columns}
+              rows={data.items}
+              stackOnPhone
+            />
+          </div>
+        )}
+        <Pagination
+          page={data.page}
+          totalPages={totalPages}
+          total={data.total}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+        />
 
-      <SettingsHelp pageId="pharmacy-suppliers" page={copy.help} />
+        <SettingsHelp pageId="pharmacy-suppliers" page={copy.help} />
 
-      {editing ? (
-        <Modal
-          title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
-          onClose={() => setEditing(null)}
-          form
-        >
-          <form className="section-stack" noValidate onSubmit={(event) => void onSave(event)}>
-            {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
-            <fieldset disabled={saving} className="section-stack">
-              <div className="form-grid">
-                <InputField
-                  label={copy.labels.code}
-                  hint={copy.hints.code}
-                  value={draft.code}
-                  maxLength={40}
-                  disabled={editingRow !== null}
-                  onChange={(event) => set('code', event.target.value)}
+        {editing ? (
+          <Modal
+            title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
+            onClose={() => setEditing(null)}
+            form
+          >
+            <form className="section-stack" noValidate onSubmit={(event) => void onSave(event)}>
+              {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
+              <fieldset disabled={saving} className="section-stack">
+                <div className="form-grid">
+                  <InputField
+                    label={copy.labels.code}
+                    hint={copy.hints.code}
+                    value={draft.code}
+                    maxLength={40}
+                    disabled={editingRow !== null}
+                    onChange={(event) => set('code', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.name}
+                    value={draft.name}
+                    maxLength={150}
+                    onChange={(event) => set('name', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.contactPerson}
+                    value={draft.contactPerson}
+                    maxLength={100}
+                    onChange={(event) => set('contactPerson', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.phone}
+                    inputMode="tel"
+                    value={draft.phone}
+                    maxLength={30}
+                    onChange={(event) => set('phone', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.email}
+                    inputMode="email"
+                    value={draft.email}
+                    maxLength={120}
+                    onChange={(event) => set('email', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.address}
+                    value={draft.address}
+                    maxLength={300}
+                    onChange={(event) => set('address', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.gstin}
+                    hint={copy.hints.gstin}
+                    value={draft.gstin}
+                    maxLength={20}
+                    onChange={(event) => set('gstin', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.drugLicenceNo}
+                    hint={copy.hints.drugLicenceNo}
+                    value={draft.drugLicenceNo}
+                    maxLength={60}
+                    onChange={(event) => set('drugLicenceNo', event.target.value)}
+                  />
+                </div>
+                <Checkbox
+                  checked={draft.active}
+                  onChange={(event) => set('active', event.target.checked)}
+                  label={copy.labels.active}
+                  hint={copy.hints.active}
                 />
-                <InputField
-                  label={copy.labels.name}
-                  value={draft.name}
-                  maxLength={150}
-                  onChange={(event) => set('name', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.contactPerson}
-                  value={draft.contactPerson}
-                  maxLength={100}
-                  onChange={(event) => set('contactPerson', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.phone}
-                  inputMode="tel"
-                  value={draft.phone}
-                  maxLength={30}
-                  onChange={(event) => set('phone', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.email}
-                  inputMode="email"
-                  value={draft.email}
-                  maxLength={120}
-                  onChange={(event) => set('email', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.address}
-                  value={draft.address}
-                  maxLength={300}
-                  onChange={(event) => set('address', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.gstin}
-                  hint={copy.hints.gstin}
-                  value={draft.gstin}
-                  maxLength={20}
-                  onChange={(event) => set('gstin', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.drugLicenceNo}
-                  hint={copy.hints.drugLicenceNo}
-                  value={draft.drugLicenceNo}
-                  maxLength={60}
-                  onChange={(event) => set('drugLicenceNo', event.target.value)}
-                />
+              </fieldset>
+              <div className="ph-dialog-foot">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => setEditing(null)}
+                >
+                  {copy.cancel}
+                </Button>
+                <Button type="submit" disabled={saving} className="touch-target">
+                  {saving ? copy.saving : copy.save}
+                </Button>
               </div>
-              <Checkbox
-                checked={draft.active}
-                onChange={(event) => set('active', event.target.checked)}
-                label={copy.labels.active}
-                hint={copy.hints.active}
-              />
-            </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={() => setEditing(null)}
-              >
-                {copy.cancel}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      ) : null}
-    </div>
+            </form>
+          </Modal>
+        ) : null}
+      </div>
+    </Panel>
   );
 }

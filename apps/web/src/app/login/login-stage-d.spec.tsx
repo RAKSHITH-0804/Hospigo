@@ -129,7 +129,7 @@ describe('the shared auth frame (stage d)', () => {
     for (const banned of ['Demo', 'Clinic', 'Hospital One', 'Design reference', 'Illustrative']) {
       expect(text).not.toContain(banned);
     }
-    expect(document.querySelector('svg.auth-pulse')?.getAttribute('aria-hidden')).toBe('true');
+    expect(document.querySelector('.auth-card .auth-brand')).not.toBeNull();
   });
 
   it('reset and activate are one shared component, and every auth page uses the shared frame', () => {

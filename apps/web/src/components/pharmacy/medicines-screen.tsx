@@ -32,6 +32,9 @@ import {
   type MedicineRow,
   type MedicinesResponse,
 } from '@/lib/pharmacy/types';
+import { useDeepLink } from '@/lib/search/use-deep-link';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.medicines;
 const paging = staffCopy.pagination;
@@ -183,6 +186,14 @@ export function MedicinesScreen({
   const [switching, setSwitching] = useState<string | null>(null);
   const busy = useRef(false);
   const first = useRef(true);
+  // a medicine chosen in the top bar search: the list shows it, with no filter hiding it
+  useDeepLink('find', (code) => {
+    setQ(code);
+    setActive('');
+    setSchedule('');
+    setBranchEnabled('');
+    setPage(1);
+  });
 
   useEffect(() => {
     if (flash?.kind !== 'ok') {
@@ -355,7 +366,9 @@ export function MedicinesScreen({
       hideOnPhone: true,
       cell: (r) =>
         r.gstRateBp === null ? (
-          <Badge variant="warning">{copy.gstNotSet}</Badge>
+          <Badge variant="warning" className="ph-nowrap">
+            {copy.gstNotSet}
+          </Badge>
         ) : (
           <span data-testid="pb-gst-cell">{gstText(r.gstRateBp)}</span>
         ),
@@ -416,32 +429,41 @@ export function MedicinesScreen({
     : null;
 
   return (
-    <div className="section-stack">
-      <div className="cluster-between">
-        <div className="cluster">
+    <Panel
+      title={copy.title}
+      table
+      action={
+        <div className="ph-tools">
           {canWrite ? (
-            <>
-              <Button type="button" onClick={openAdd}>
-                {copy.add}
-              </Button>
-              <a
-                className="type-label text-primary underline-offset-4 hover:underline"
-                href="/app/settings/upload-lists"
-              >
-                {copy.upload}
-              </a>
-            </>
+            <a className="ui-panel-link touch-target" href="/app/settings/upload-lists">
+              {copy.upload}
+            </a>
           ) : null}
-          <a
-            className="type-label text-primary underline-offset-4 hover:underline"
-            href={PHARMACY_MEDICINE_ROUTES.export}
-          >
+          <a className="ui-panel-link touch-target" href={PHARMACY_MEDICINE_ROUTES.export}>
             {copy.download}
           </a>
+          <SearchBox
+            label={copy.searchLabel}
+            placeholder={copy.searchPlaceholder}
+            value={q}
+            maxLength={60}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setPage(1);
+            }}
+          />
         </div>
-      </div>
-
-      <div className="cluster-end">
+      }
+    >
+      {canWrite ? (
+        <PageActions>
+          <Button type="button" onClick={openAdd}>
+            <NewIcon />
+            {copy.add}
+          </Button>
+        </PageActions>
+      ) : null}
+      <div className="ph-panel-body">
         <FilterTabs
           label={copy.statusLabel}
           items={statusItems}
@@ -451,312 +473,316 @@ export function MedicinesScreen({
             setPage(1);
           }}
         />
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-        />
-        <SelectField
-          label={copy.scheduleLabel}
-          value={schedule}
-          onChange={(event) => {
-            setSchedule(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">{copy.scheduleAll}</option>
-          {data.schedules.map((s) => (
-            <option key={s} value={s}>
-              {wordFor(copy.schedules, s)}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label={copy.branchFilterLabel}
-          value={branchEnabled}
-          onChange={(event) => {
-            setBranchEnabled(event.target.value as MedicineBranchFilter);
-            setPage(1);
-          }}
-        >
-          {(['', 'yes', 'no'] as const).map((value) => (
-            <option key={value} value={value}>
-              {wordFor(copy.branchFilter, value)}
-            </option>
-          ))}
-        </SelectField>
-        {branchEnabled !== '' ? (
+        <div className="ph-toolbar">
           <SelectField
-            label={copy.branchPickLabel}
-            value={branchId}
+            label={copy.scheduleLabel}
+            value={schedule}
             onChange={(event) => {
-              setBranchId(event.target.value);
+              setSchedule(event.target.value);
               setPage(1);
             }}
           >
-            {data.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
+            <option value="">{copy.scheduleAll}</option>
+            {data.schedules.map((s) => (
+              <option key={s} value={s}>
+                {wordFor(copy.schedules, s)}
               </option>
             ))}
           </SelectField>
-        ) : null}
-      </div>
-
-      {flash && !editing ? (
-        <p
-          role={flash.kind === 'error' ? 'alert' : 'status'}
-          className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
-        >
-          {flash.text}
-        </p>
-      ) : null}
-      {listError ? (
-        <Alert tone="danger">
-          {listError}{' '}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setReloadTick((n) => n + 1)}
+          <SelectField
+            label={copy.branchFilterLabel}
+            value={branchEnabled}
+            onChange={(event) => {
+              setBranchEnabled(event.target.value as MedicineBranchFilter);
+              setPage(1);
+            }}
           >
-            {copy.retry}
-          </Button>
-        </Alert>
-      ) : null}
-
-      {data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">
-          {q || active || schedule || branchEnabled ? copy.empty : copy.emptyAll}
-        </p>
-      ) : (
-        <div aria-busy={loading || undefined}>
-          <DataTable<MedicineRow>
-            ariaLabel={copy.title}
-            stacksBelow="wide"
-            columns={columns}
-            rows={data.items}
-            stackOnPhone
-          />
+            {(['', 'yes', 'no'] as const).map((value) => (
+              <option key={value} value={value}>
+                {wordFor(copy.branchFilter, value)}
+              </option>
+            ))}
+          </SelectField>
+          {branchEnabled !== '' ? (
+            <SelectField
+              label={copy.branchPickLabel}
+              value={branchId}
+              onChange={(event) => {
+                setBranchId(event.target.value);
+                setPage(1);
+              }}
+            >
+              {data.branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </SelectField>
+          ) : null}
         </div>
-      )}
-      <Pagination
-        page={data.page}
-        totalPages={totalPages}
-        total={data.total}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
 
-      <SettingsHelp pageId="pharmacy-medicines" page={copy.help} />
+        {flash && !editing ? (
+          <p
+            role={flash.kind === 'error' ? 'alert' : 'status'}
+            className={`type-label ${flash.kind === 'error' ? 'text-destructive' : 'text-foreground'}`}
+          >
+            {flash.text}
+          </p>
+        ) : null}
+        {listError ? (
+          <Alert tone="danger">
+            {listError}{' '}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setReloadTick((n) => n + 1)}
+            >
+              {copy.retry}
+            </Button>
+          </Alert>
+        ) : null}
 
-      {editing ? (
-        <Modal
-          title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
-          onClose={() => setEditing(null)}
-          form
-        >
-          <form className="section-stack" noValidate onSubmit={(event) => void onSave(event)}>
-            {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
-            {flash?.kind === 'ok' ? (
-              <p role="status" className="type-label text-foreground">
-                {flash.text}
-              </p>
-            ) : null}
-            <fieldset disabled={saving} className="section-stack">
-              <div className="form-grid">
-                <InputField
-                  label={copy.labels.code}
-                  hint={copy.hints.code}
-                  value={draft.code}
-                  maxLength={40}
-                  disabled={editingRow !== null}
-                  onChange={(event) => set('code', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.name}
-                  value={draft.name}
-                  maxLength={150}
-                  onChange={(event) => set('name', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.composition}
-                  value={draft.composition}
-                  maxLength={300}
-                  onChange={(event) => set('composition', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.form}
-                  value={draft.form}
-                  maxLength={60}
-                  onChange={(event) => set('form', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.strength}
-                  value={draft.strength}
-                  maxLength={60}
-                  onChange={(event) => set('strength', event.target.value)}
-                />
-                <SelectField
-                  label={copy.labels.unit}
-                  value={draft.unit}
-                  onChange={(event) => set('unit', event.target.value)}
+        {data.items.length === 0 ? (
+          <p className="type-label text-muted-foreground">
+            {q || active || schedule || branchEnabled ? copy.empty : copy.emptyAll}
+          </p>
+        ) : (
+          <div aria-busy={loading || undefined}>
+            <DataTable<MedicineRow>
+              ariaLabel={copy.title}
+              stacksBelow="wide"
+              columns={columns}
+              rows={data.items}
+              stackOnPhone
+            />
+          </div>
+        )}
+        <Pagination
+          page={data.page}
+          totalPages={totalPages}
+          total={data.total}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+        />
+
+        <SettingsHelp pageId="pharmacy-medicines" page={copy.help} />
+
+        {editing ? (
+          <Modal
+            wide
+            title={editingRow ? copy.editTitle.replace('{name}', editingRow.name) : copy.addTitle}
+            onClose={() => setEditing(null)}
+            form
+            footer={
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => setEditing(null)}
                 >
-                  <option value="">{copy.unitChoose}</option>
-                  {data.units.map((u) => (
-                    <option key={u} value={u}>
-                      {wordFor(copy.units, u)}
-                    </option>
-                  ))}
-                </SelectField>
-                <InputField
-                  label={copy.labels.unitsPerPack}
-                  hint={copy.hints.unitsPerPack}
-                  inputMode="numeric"
-                  value={draft.unitsPerPack}
-                  maxLength={6}
-                  onChange={(event) => {
-                    const value = event.target.value;
+                  {copy.cancel}
+                </Button>
+                <Button
+                  type="submit"
+                  form="ph-medicine-form"
+                  disabled={saving}
+                  className="touch-target"
+                >
+                  {saving ? copy.saving : copy.save}
+                </Button>
+              </>
+            }
+          >
+            <form
+              id="ph-medicine-form"
+              className="section-stack"
+              noValidate
+              onSubmit={(event) => void onSave(event)}
+            >
+              {dialogError ? <Alert tone="danger">{dialogError}</Alert> : null}
+              {flash?.kind === 'ok' ? (
+                <p role="status" className="type-label text-foreground">
+                  {flash.text}
+                </p>
+              ) : null}
+              <fieldset disabled={saving} className="section-stack">
+                <div className="form-grid">
+                  <InputField
+                    label={copy.labels.code}
+                    hint={copy.hints.code}
+                    value={draft.code}
+                    maxLength={40}
+                    disabled={editingRow !== null}
+                    onChange={(event) => set('code', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.name}
+                    value={draft.name}
+                    maxLength={150}
+                    onChange={(event) => set('name', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.composition}
+                    value={draft.composition}
+                    maxLength={300}
+                    onChange={(event) => set('composition', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.form}
+                    value={draft.form}
+                    maxLength={60}
+                    onChange={(event) => set('form', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.strength}
+                    value={draft.strength}
+                    maxLength={60}
+                    onChange={(event) => set('strength', event.target.value)}
+                  />
+                  <SelectField
+                    label={copy.labels.unit}
+                    value={draft.unit}
+                    onChange={(event) => set('unit', event.target.value)}
+                  >
+                    <option value="">{copy.unitChoose}</option>
+                    {data.units.map((u) => (
+                      <option key={u} value={u}>
+                        {wordFor(copy.units, u)}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <InputField
+                    label={copy.labels.unitsPerPack}
+                    hint={copy.hints.unitsPerPack}
+                    inputMode="numeric"
+                    value={draft.unitsPerPack}
+                    maxLength={6}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setDraft((d) => ({
+                        ...d,
+                        unitsPerPack: value,
+                        canBeSoldLoose: d.looseTouched ? d.canBeSoldLoose : wholeNumber(value) > 1,
+                      }));
+                      setDialogError(null);
+                    }}
+                  />
+                  <SelectField
+                    label={copy.labels.packUnit}
+                    value={draft.packUnit}
+                    onChange={(event) => set('packUnit', event.target.value)}
+                  >
+                    <option value="">{copy.unitChoose}</option>
+                    {data.packUnits.map((u) => (
+                      <option key={u} value={u}>
+                        {wordFor(copy.packUnits, u)}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <InputField
+                    label={copy.labels.packsPerBox}
+                    hint={copy.hints.packsPerBox}
+                    inputMode="numeric"
+                    value={draft.packsPerBox}
+                    maxLength={5}
+                    onChange={(event) => set('packsPerBox', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.manufacturer}
+                    value={draft.manufacturer}
+                    maxLength={120}
+                    onChange={(event) => set('manufacturer', event.target.value)}
+                  />
+                  <SelectField
+                    label={copy.labels.schedule}
+                    hint={copy.hints.schedule}
+                    value={draft.schedule}
+                    onChange={(event) => set('schedule', event.target.value)}
+                  >
+                    {data.schedules.map((s) => (
+                      <option key={s} value={s}>
+                        {wordFor(copy.schedules, s)}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <InputField
+                    label={copy.labels.hsnCode}
+                    hint={copy.hints.hsnCode}
+                    value={draft.hsnCode}
+                    maxLength={20}
+                    onChange={(event) => set('hsnCode', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.gstPercent}
+                    hint={copy.hints.gstPercent}
+                    inputMode="decimal"
+                    value={draft.gstPercent}
+                    maxLength={6}
+                    onChange={(event) => set('gstPercent', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.expiryStopMonths}
+                    hint={copy.hints.expiryStopMonths}
+                    inputMode="numeric"
+                    value={draft.expiryStopMonths}
+                    maxLength={2}
+                    onChange={(event) => set('expiryStopMonths', event.target.value)}
+                  />
+                  <InputField
+                    label={copy.labels.reorderLevel}
+                    hint={copy.hints.reorderLevel}
+                    inputMode="numeric"
+                    value={draft.reorderLevel}
+                    maxLength={8}
+                    onChange={(event) => set('reorderLevel', event.target.value)}
+                  />
+                </div>
+                <Checkbox
+                  checked={draft.canBeSoldLoose && wholeNumber(draft.unitsPerPack) > 1}
+                  disabled={wholeNumber(draft.unitsPerPack) <= 1}
+                  onChange={(event) =>
                     setDraft((d) => ({
                       ...d,
-                      unitsPerPack: value,
-                      canBeSoldLoose: d.looseTouched ? d.canBeSoldLoose : wholeNumber(value) > 1,
-                    }));
-                    setDialogError(null);
-                  }}
+                      canBeSoldLoose: event.target.checked,
+                      looseTouched: true,
+                    }))
+                  }
+                  label={copy.labels.canBeSoldLoose}
+                  hint={copy.hints.canBeSoldLoose}
                 />
-                <SelectField
-                  label={copy.labels.packUnit}
-                  value={draft.packUnit}
-                  onChange={(event) => set('packUnit', event.target.value)}
-                >
-                  <option value="">{copy.unitChoose}</option>
-                  {data.packUnits.map((u) => (
-                    <option key={u} value={u}>
-                      {wordFor(copy.packUnits, u)}
-                    </option>
-                  ))}
-                </SelectField>
-                <InputField
-                  label={copy.labels.packsPerBox}
-                  hint={copy.hints.packsPerBox}
-                  inputMode="numeric"
-                  value={draft.packsPerBox}
-                  maxLength={5}
-                  onChange={(event) => set('packsPerBox', event.target.value)}
+                <Checkbox
+                  checked={draft.active}
+                  onChange={(event) => set('active', event.target.checked)}
+                  label={copy.labels.active}
+                  hint={copy.hints.active}
                 />
-                <InputField
-                  label={copy.labels.manufacturer}
-                  value={draft.manufacturer}
-                  maxLength={120}
-                  onChange={(event) => set('manufacturer', event.target.value)}
-                />
-                <SelectField
-                  label={copy.labels.schedule}
-                  hint={copy.hints.schedule}
-                  value={draft.schedule}
-                  onChange={(event) => set('schedule', event.target.value)}
-                >
-                  {data.schedules.map((s) => (
-                    <option key={s} value={s}>
-                      {wordFor(copy.schedules, s)}
-                    </option>
-                  ))}
-                </SelectField>
-                <InputField
-                  label={copy.labels.hsnCode}
-                  hint={copy.hints.hsnCode}
-                  value={draft.hsnCode}
-                  maxLength={20}
-                  onChange={(event) => set('hsnCode', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.gstPercent}
-                  hint={copy.hints.gstPercent}
-                  inputMode="decimal"
-                  value={draft.gstPercent}
-                  maxLength={6}
-                  onChange={(event) => set('gstPercent', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.expiryStopMonths}
-                  hint={copy.hints.expiryStopMonths}
-                  inputMode="numeric"
-                  value={draft.expiryStopMonths}
-                  maxLength={2}
-                  onChange={(event) => set('expiryStopMonths', event.target.value)}
-                />
-                <InputField
-                  label={copy.labels.reorderLevel}
-                  hint={copy.hints.reorderLevel}
-                  inputMode="numeric"
-                  value={draft.reorderLevel}
-                  maxLength={8}
-                  onChange={(event) => set('reorderLevel', event.target.value)}
-                />
-              </div>
-              <Checkbox
-                checked={draft.canBeSoldLoose && wholeNumber(draft.unitsPerPack) > 1}
-                disabled={wholeNumber(draft.unitsPerPack) <= 1}
-                onChange={(event) =>
-                  setDraft((d) => ({
-                    ...d,
-                    canBeSoldLoose: event.target.checked,
-                    looseTouched: true,
-                  }))
-                }
-                label={copy.labels.canBeSoldLoose}
-                hint={copy.hints.canBeSoldLoose}
-              />
-              <Checkbox
-                checked={draft.active}
-                onChange={(event) => set('active', event.target.checked)}
-                label={copy.labels.active}
-                hint={copy.hints.active}
-              />
-            </fieldset>
-
-            {liveRow ? (
-              <fieldset className="section-stack" disabled={saving || switching !== null}>
-                <legend className="type-label-strong">{copy.branchesTitle}</legend>
-                <p className="type-small text-muted-foreground">{copy.branchesHint}</p>
-                {data.branches.map((b) => (
-                  <Checkbox
-                    key={b.id}
-                    checked={!liveRow.disabledBranchIds.includes(b.id)}
-                    disabled={!b.canEdit}
-                    onChange={(event) => void onBranchToggle(liveRow, b.id, event.target.checked)}
-                    label={copy.branchOn.replace('{name}', b.name)}
-                  />
-                ))}
               </fieldset>
-            ) : null}
 
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={() => setEditing(null)}
-              >
-                {copy.cancel}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      ) : null}
-    </div>
+              {liveRow ? (
+                <fieldset className="section-stack" disabled={saving || switching !== null}>
+                  <legend className="type-label-strong">{copy.branchesTitle}</legend>
+                  <p className="type-small text-muted-foreground">{copy.branchesHint}</p>
+                  {data.branches.map((b) => (
+                    <Checkbox
+                      key={b.id}
+                      checked={!liveRow.disabledBranchIds.includes(b.id)}
+                      disabled={!b.canEdit}
+                      onChange={(event) => void onBranchToggle(liveRow, b.id, event.target.checked)}
+                      label={copy.branchOn.replace('{name}', b.name)}
+                    />
+                  ))}
+                </fieldset>
+              ) : null}
+            </form>
+          </Modal>
+        ) : null}
+      </div>
+    </Panel>
   );
 }

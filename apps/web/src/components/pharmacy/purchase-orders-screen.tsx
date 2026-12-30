@@ -6,7 +6,7 @@ import { StockPicker } from '@/components/pharmacy/stock-picker';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { InputField, SelectField } from '@/components/ui/field';
@@ -46,6 +46,8 @@ import { breakdownText, dateText, entryUnitWord, entryUnitsFor } from '@/lib/pha
 import { listOverview } from '@/lib/pharmacy/stock-client';
 import { listSuppliers } from '@/lib/pharmacy/supplier-client';
 import type { SupplierRow } from '@/lib/pharmacy/supplier-types';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.orders;
 const paging = staffCopy.pagination;
@@ -164,80 +166,90 @@ export function PurchaseOrdersScreen({
   ];
 
   return (
-    <div className="section-stack">
-      <p className="type-small text-muted-foreground">{copy.description}</p>
-      <div className="cluster-end">
+    <Panel
+      title={copy.title}
+      hint={copy.description}
+      table
+      action={
+        <div className="ph-tools">
+          <SearchBox
+            label={copy.searchLabel}
+            placeholder={copy.searchPlaceholder}
+            value={q}
+            maxLength={60}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+      }
+    >
+      <PageActions>
         <Button type="button" aria-haspopup="dialog" onClick={() => setForm({ order: null })}>
+          <NewIcon />
           {copy.newButton}
         </Button>
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
+      </PageActions>
+      <div className="ph-panel-body">
+        <FilterTabs
+          label={copy.statusLabel}
+          items={STATUSES.map((value) => ({
+            value,
+            label: value === 'ALL' ? copy.statusAll : (copy.status[value] ?? value),
+          }))}
+          value={status}
+          onChange={(value) => {
+            setStatus(value as PoStatus | 'ALL');
             setPage(1);
           }}
         />
+        {error && !data ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : !data ? (
+          <p className="type-label text-muted-foreground">{copy.loading}</p>
+        ) : data.items.length === 0 ? (
+          <p className="type-label text-muted-foreground">{copy.empty}</p>
+        ) : (
+          <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
+        )}
+        <Pagination
+          page={data ? data.page : 1}
+          totalPages={totalPages}
+          total={data ? data.total : 0}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+        />
+        {canSettings ? <ChangeInSettings section="pharmacy-orders" /> : null}
+        {form ? (
+          <OrderFormModal
+            order={form.order}
+            onClose={() => setForm(null)}
+            onSaved={(id) => {
+              setForm(null);
+              reload();
+              setOpenId(id);
+            }}
+          />
+        ) : null}
+        {openId ? (
+          <OrderModal
+            id={openId}
+            canApprove={canApprove}
+            onClose={() => setOpenId(null)}
+            onChanged={reload}
+            onEdit={(order) => {
+              setOpenId(null);
+              setForm({ order });
+            }}
+          />
+        ) : null}
       </div>
-      <FilterTabs
-        label={copy.statusLabel}
-        items={STATUSES.map((value) => ({
-          value,
-          label: value === 'ALL' ? copy.statusAll : (copy.status[value] ?? value),
-        }))}
-        value={status}
-        onChange={(value) => {
-          setStatus(value as PoStatus | 'ALL');
-          setPage(1);
-        }}
-      />
-      {error && !data ? (
-        <ErrorState message={error} onRetry={reload} />
-      ) : !data ? (
-        <p className="type-label text-muted-foreground">{copy.loading}</p>
-      ) : data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">{copy.empty}</p>
-      ) : (
-        <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
-      )}
-      <Pagination
-        page={data ? data.page : 1}
-        totalPages={totalPages}
-        total={data ? data.total : 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
-      {canSettings ? <ChangeInSettings section="pharmacy-orders" /> : null}
-      {form ? (
-        <OrderFormModal
-          order={form.order}
-          onClose={() => setForm(null)}
-          onSaved={(id) => {
-            setForm(null);
-            reload();
-            setOpenId(id);
-          }}
-        />
-      ) : null}
-      {openId ? (
-        <OrderModal
-          id={openId}
-          canApprove={canApprove}
-          onClose={() => setOpenId(null)}
-          onChanged={reload}
-          onEdit={(order) => {
-            setOpenId(null);
-            setForm({ order });
-          }}
-        />
-      ) : null}
-    </div>
+    </Panel>
   );
 }
 
@@ -425,23 +437,24 @@ function OrderFormModal({
 
   return (
     <Modal
+      wide
       title={order ? f.editTitle.replace('{number}', order.number) : f.newTitle}
       onClose={onClose}
       form
       footer={
-        <FormActions end>
+        <>
           <Button type="button" variant="outline" onClick={onClose}>
             {f.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
             {busy ? f.saving : f.save}
           </Button>
-        </FormActions>
+        </>
       }
     >
       <div className="section-stack">
         <p className="type-small text-muted-foreground">{f.intro}</p>
-        <FormGrid>
+        <FormGrid className="ph-two">
           <div className="form-span">
             {supplier ? (
               <FormActions>
@@ -482,7 +495,7 @@ function OrderFormModal({
             onChange={(e) => setExpected(e.target.value)}
           />
         </FormGrid>
-        <FormGrid>
+        <div className="section-stack">
           <StockPicker<PickedMedicine>
             label={f.medicineSearch}
             placeholder={f.medicinePlaceholder}
@@ -506,7 +519,7 @@ function OrderFormModal({
               {lowBusy ? f.addingLow : f.addLow}
             </Button>
           </FormActions>
-        </FormGrid>
+        </div>
         {items.length === 0 ? (
           <p className="type-small text-muted-foreground">{f.noItems}</p>
         ) : (
@@ -695,9 +708,85 @@ function OrderModal({
 
   return (
     <Modal
+      wide
       title={order ? d.title.replace('{number}', order.number) : copy.title}
       onClose={onClose}
       form
+      footer={
+        order && !error ? (
+          <>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {d.close_}
+            </Button>
+            {status !== 'CANCELLED' ? (
+              <a
+                className={buttonVariants({ variant: 'outline' })}
+                href={`/app/pharmacy/purchase-orders/${encodeURIComponent(order.id)}/print`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {d.print}
+              </a>
+            ) : null}
+            {status === 'DRAFT' || status === 'PENDING_APPROVAL' || status === 'SENT' ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirm('cancel')}
+                disabled={busy}
+              >
+                {d.cancel}
+              </Button>
+            ) : null}
+            {status === 'PART_RECEIVED' ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="ph-foot-wrap"
+                onClick={() => setConfirm('close')}
+                disabled={busy}
+              >
+                {d.close}
+              </Button>
+            ) : null}
+            {status === 'DRAFT' ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onEdit(order)}
+                  disabled={busy}
+                >
+                  {d.edit}
+                </Button>
+                <Button type="button" onClick={() => void run('send')} disabled={busy}>
+                  {busy ? d.working : requiresApproval ? d.sendForApproval : d.send}
+                </Button>
+              </>
+            ) : null}
+            {status === 'PENDING_APPROVAL' && canApprove ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void run('reject')}
+                  disabled={busy}
+                >
+                  {d.reject}
+                </Button>
+                <Button type="button" onClick={() => void run('approve')} disabled={busy}>
+                  {d.approve}
+                </Button>
+              </>
+            ) : null}
+            {status === 'SENT' || status === 'PART_RECEIVED' ? (
+              <Button type="button" onClick={() => setReceiving(true)} disabled={busy}>
+                {d.receive}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
     >
       {error ? (
         <ErrorState message={error} onRetry={() => setError(null)} />
@@ -723,6 +812,7 @@ function OrderModal({
           <DataTable
             columns={columns}
             rows={order.lines}
+            stacksBelow="medium"
             ariaLabel={d.title.replace('{number}', order.number)}
             stackOnPhone
           />
@@ -738,83 +828,13 @@ function OrderModal({
             <p className="type-small text-muted-foreground">{d.waiting}</p>
           ) : null}
           {message ? <Alert tone="danger">{message}</Alert> : null}
-          <div className="cluster">
-            {status === 'DRAFT' ? (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => onEdit(order)}
-                  disabled={busy}
-                >
-                  {d.edit}
-                </Button>
-                <Button type="button" onClick={() => void run('send')} disabled={busy}>
-                  {busy ? d.working : requiresApproval ? d.sendForApproval : d.send}
-                </Button>
-              </>
-            ) : null}
-            {status === 'PENDING_APPROVAL' && canApprove ? (
-              <>
-                <Button type="button" onClick={() => void run('approve')} disabled={busy}>
-                  {d.approve}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void run('reject')}
-                  disabled={busy}
-                >
-                  {d.reject}
-                </Button>
-              </>
-            ) : null}
-            {status === 'SENT' || status === 'PART_RECEIVED' ? (
-              <Button type="button" onClick={() => setReceiving(true)} disabled={busy}>
-                {d.receive}
-              </Button>
-            ) : null}
-            {status === 'PART_RECEIVED' ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setConfirm('close')}
-                disabled={busy}
-              >
-                {d.close}
-              </Button>
-            ) : null}
-            {status === 'DRAFT' || status === 'PENDING_APPROVAL' || status === 'SENT' ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setConfirm('cancel')}
-                disabled={busy}
-              >
-                {d.cancel}
-              </Button>
-            ) : null}
-            {status !== 'CANCELLED' ? (
-              <a
-                className="type-label text-primary underline-offset-4 hover:underline"
-                href={`/app/pharmacy/purchase-orders/${encodeURIComponent(order.id)}/print`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {d.print}
-              </a>
-            ) : null}
-            <Button type="button" variant="outline" onClick={onClose}>
-              {d.close_}
-            </Button>
-          </div>
         </div>
       )}
       {confirm && order ? (
         <ConfirmDialog
           title={confirm === 'cancel' ? d.cancel : d.close}
           destructive
-          confirmLabel={confirm === 'cancel' ? d.cancel : d.close}
+          confirmLabel={confirm === 'cancel' ? d.cancel : d.closeConfirm}
           onConfirm={() => void run(confirm)}
           onCancel={() => setConfirm(null)}
         >
@@ -945,18 +965,19 @@ function DeliveryModal({
 
   return (
     <Modal
+      wide
       title={r.title.replace('{number}', order.number)}
       onClose={onClose}
       form
       footer={
-        <FormActions end>
+        <>
           <Button type="button" variant="outline" onClick={onClose}>
             {r.cancel}
           </Button>
           <Button type="button" onClick={() => void onSave()} disabled={busy}>
             {busy ? r.saving : r.save}
           </Button>
-        </FormActions>
+        </>
       }
     >
       <div className="section-stack">
@@ -1144,7 +1165,7 @@ function PriceHistoryModal({ medicineId, onClose }: { medicineId: string; onClos
     },
   ];
   return (
-    <Modal title={h.title.replace('{name}', data?.medicine.name ?? '')} onClose={onClose} form>
+    <Modal wide title={h.title.replace('{name}', data?.medicine.name ?? '')} onClose={onClose} form>
       {error ? (
         <ErrorState message={error} onRetry={onClose} />
       ) : !data ? (
@@ -1158,11 +1179,12 @@ function PriceHistoryModal({ medicineId, onClose }: { medicineId: string; onClos
             <DataTable
               columns={columns}
               rows={data.items}
+              stacksBelow="medium"
               ariaLabel={h.title.replace('{name}', data.medicine.name)}
               stackOnPhone
             />
           )}
-          <div className="cluster">
+          <div className="ph-dialog-foot">
             <Button type="button" variant="outline" onClick={onClose}>
               {h.close}
             </Button>

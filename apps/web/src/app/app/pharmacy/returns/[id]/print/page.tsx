@@ -5,7 +5,10 @@ import { HospitalPrintHeader, PrintPageNoMargin } from '@/components/print/hospi
 import { printLogoId } from '@/lib/pharmacy/print-brand';
 import { PrintButton } from '@/components/patients/print-button';
 import { EmptyState } from '@/components/states/empty-state';
+import { PaperPreview } from '@/components/pharmacy/paper-preview';
+import { PageHeader } from '@/components/ui/page-header';
 import { Alert } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
 import { formatPaise } from '@/config/money';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
 import { sessionConfig } from '@/config/session';
@@ -53,104 +56,119 @@ export default async function CreditNotePrintPage({ params }: { params: Promise<
   return (
     <div className="visit-receipt-print-root flex flex-col gap-[var(--space-4)]">
       <PrintPageNoMargin />
-      <div className="no-print flex flex-wrap items-center gap-[var(--space-3)]">
-        <PrintButton label={copy.print} />
-        <Link
-          href={pharmacyTabHref('returns')}
-          className="type-label text-primary underline-offset-4 hover:underline"
-        >
-          {copy.back}
-        </Link>
-      </div>
-      <article className="pb-bill" data-layout="A5" data-testid="pb-credit-note-sheet">
-        <HospitalPrintHeader
-          header={r.header}
-          logoId={logoId}
-          hospitalName={session.hospitalName}
-          branchName={session.activeBranchName}
+      <div className="no-print">
+        <PageHeader
+          title={copy.pageTitle}
+          actions={
+            <>
+              <Link
+                href={pharmacyTabHref('returns')}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {copy.back}
+              </Link>
+              <PrintButton label={copy.print} />
+            </>
+          }
         />
-        <h2 className="type-section-title" data-testid="pb-credit-note-number">
-          {copy.heading.replace('{number}', r.creditNoteNumber)}
-        </h2>
-        <dl className="pb-bill-meta">
-          <div>
-            <dt>{copy.bill}</dt>
-            <dd>{r.saleNumber}</dd>
-          </div>
-          <div>
-            <dt>{copy.date}</dt>
-            <dd>{formatDateAndTime(r.createdAt)}</dd>
-          </div>
-          {r.customerName ? (
+      </div>
+      <PaperPreview>
+        <article className="pb-bill" data-layout="A5" data-testid="pb-credit-note-sheet">
+          <HospitalPrintHeader
+            header={r.header}
+            logoId={logoId}
+            hospitalName={session.hospitalName}
+            branchName={session.activeBranchName}
+          />
+          <h2 className="type-section-title" data-testid="pb-credit-note-number">
+            {copy.heading.replace('{number}', r.creditNoteNumber)}
+          </h2>
+          <dl className="pb-bill-meta">
             <div>
-              <dt>{copy.customer}</dt>
-              <dd>{r.customerName}</dd>
+              <dt>{copy.bill}</dt>
+              <dd>{r.saleNumber}</dd>
             </div>
-          ) : null}
-          <div>
-            <dt>{copy.reason}</dt>
-            <dd>{r.reason}</dd>
-          </div>
-        </dl>
-        <table className="pb-bill-table">
-          <thead>
-            <tr>
-              <th scope="col">{copy.columns.medicine}</th>
-              <th scope="col">{copy.columns.batch}</th>
-              <th scope="col">{copy.columns.qty}</th>
-              <th scope="col" className="pb-num">
-                {copy.columns.gst}
-              </th>
-              <th scope="col" className="pb-num">
-                {copy.columns.amount}
-              </th>
-              <th scope="col">{copy.columns.what}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.lines.map((l) => (
-              <tr key={l.lineNo}>
-                <td>{l.medicineName}</td>
-                <td>{l.batchNumber}</td>
-                <td>{unitText(l.unit, l.quantity)}</td>
-                <td className="pb-num">{l.gstRateBp === null ? '' : gstText(l.gstRateBp)}</td>
-                <td className="pb-num">{formatPaise(l.amountPaise)}</td>
-                <td>{what(l.disposition)}</td>
+            <div>
+              <dt>{copy.date}</dt>
+              <dd>{formatDateAndTime(r.createdAt)}</dd>
+            </div>
+            {r.customerName ? (
+              <div>
+                <dt>{copy.customer}</dt>
+                <dd>{r.customerName}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>{copy.reason}</dt>
+              <dd>{r.reason}</dd>
+            </div>
+          </dl>
+          <table className="pb-bill-table">
+            <thead>
+              <tr>
+                <th scope="col">{copy.columns.medicine}</th>
+                <th scope="col">{copy.columns.batch}</th>
+                <th scope="col">{copy.columns.qty}</th>
+                <th scope="col" className="pb-num">
+                  {copy.columns.gst}
+                </th>
+                <th scope="col" className="pb-num">
+                  {copy.columns.amount}
+                </th>
+                <th scope="col">{copy.columns.what}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <dl className="pb-bill-totals">
-          <div>
-            <dt>{copy.taxable}</dt>
-            <dd>{formatPaise(r.taxablePaise)}</dd>
-          </div>
-          <div>
-            <dt>{copy.gst}</dt>
-            <dd>{formatPaise(r.gstPaise)}</dd>
-          </div>
-          <div className="pb-bill-grand">
-            <dt>{copy.total}</dt>
-            <dd data-testid="pb-credit-note-total">{formatPaise(r.totalPaise)}</dd>
-          </div>
-          {hasRefund ? (
+            </thead>
+            <tbody>
+              {r.lines.map((l) => (
+                <tr key={l.lineNo}>
+                  <td data-label={copy.columns.medicine} data-name>
+                    {l.medicineName}
+                  </td>
+                  <td data-label={copy.columns.batch}>{l.batchNumber}</td>
+                  <td data-label={copy.columns.qty}>{unitText(l.unit, l.quantity)}</td>
+                  <td className="pb-num" data-label={copy.columns.gst}>
+                    {l.gstRateBp === null ? '' : gstText(l.gstRateBp)}
+                  </td>
+                  <td className="pb-num" data-label={copy.columns.amount}>
+                    {formatPaise(l.amountPaise)}
+                  </td>
+                  <td data-label={copy.columns.what}>{what(l.disposition)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <dl className="pb-bill-totals">
             <div>
-              <dt>{copy.refunded}</dt>
-              <dd>{formatPaise(r.refundPaise)}</dd>
+              <dt>{copy.taxable}</dt>
+              <dd>{formatPaise(r.taxablePaise)}</dd>
             </div>
-          ) : null}
-          {r.dueReductionPaise !== 0 ? (
             <div>
-              <dt>{copy.lowered}</dt>
-              <dd>{formatPaise(r.dueReductionPaise)}</dd>
+              <dt>{copy.gst}</dt>
+              <dd>{formatPaise(r.gstPaise)}</dd>
             </div>
+            <div className="pb-bill-grand">
+              <dt>{copy.total}</dt>
+              <dd data-testid="pb-credit-note-total">{formatPaise(r.totalPaise)}</dd>
+            </div>
+            {hasRefund ? (
+              <div>
+                <dt>{copy.refunded}</dt>
+                <dd>{formatPaise(r.refundPaise)}</dd>
+              </div>
+            ) : null}
+            {r.dueReductionPaise !== 0 ? (
+              <div>
+                <dt>{copy.lowered}</dt>
+                <dd>{formatPaise(r.dueReductionPaise)}</dd>
+              </div>
+            ) : null}
+          </dl>
+          {r.footerText ? <p className="pb-bill-footer">{r.footerText}</p> : null}
+          {r.createdByName ? (
+            <p className="pb-bill-small">{copy.madeBy.replace('{name}', r.createdByName)}</p>
           ) : null}
-        </dl>
-        {r.footerText ? <p className="pb-bill-footer">{r.footerText}</p> : null}
-        {r.createdByName ? (
-          <p className="pb-bill-small">{copy.madeBy.replace('{name}', r.createdByName)}</p>
-        ) : null}
-      </article>
+        </article>
+      </PaperPreview>
     </div>
   );
 }

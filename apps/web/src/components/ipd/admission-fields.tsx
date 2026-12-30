@@ -140,6 +140,7 @@ export function AdmissionFields({
       <fieldset disabled={disabled} className="form-grid">
         <SelectField
           label={copy.consultant}
+          required
           value={value.consultantId}
           error={errors.consultantId}
           onChange={typed(onChange, 'consultantId')}
@@ -188,6 +189,7 @@ export function AdmissionFields({
         {children}
         <InputField
           label={copy.reason}
+          required
           value={value.reason}
           error={errors.reason}
           maxLength={500}

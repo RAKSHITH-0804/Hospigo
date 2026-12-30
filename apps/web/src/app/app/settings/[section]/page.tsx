@@ -46,6 +46,7 @@ import {
   findSettingsSection,
   isModuleGroup,
   mayOpenSection,
+  openableSettingsSections,
   SETTINGS_BASE_ROUTE,
   SETTINGS_SECTION_REDIRECTS,
   visibleSettingsSections,
@@ -138,17 +139,14 @@ export default async function SettingsSectionPage({
   const session = await requireKind('HOSPITAL');
   const { section: sectionId } = await params;
   const mayReadHospital = session.permissions?.includes('hospital.settings.read') ?? false;
-  const sections = visibleSettingsSections(session.permissions, {
+  const access = {
     canSwitchBranch: (session.hospitalWide ?? session.canSwitchBranch) === true,
-    area,
     enabledModules: (session.enabledModules ?? []).map((m) => m.code),
-  }).filter(
-    (s) =>
-      area === 'administration' ||
-      mayReadHospital ||
-      isModuleGroup(s.group) ||
-      Boolean(s.anyPermission),
-  );
+  };
+  const sections =
+    area === 'settings'
+      ? openableSettingsSections(session.permissions, access)
+      : visibleSettingsSections(session.permissions, { ...access, area });
   const moved = SETTINGS_SECTION_REDIRECTS[sectionId];
   if (area === 'settings' && moved) {
     redirect(`${SETTINGS_BASE_ROUTE}/${moved}`);
@@ -271,7 +269,7 @@ export default async function SettingsSectionPage({
       fetchStaffOnServer<UhidFormatResponse>(API_UHID_FORMAT),
     ]);
     content = (
-      <div className="settings-columns">
+      <div className="settings-columns settings-panels">
         <UhidFormatCard
           canWrite={canWrite}
           initial={format.status === 'ok' ? format.data : null}
@@ -303,15 +301,15 @@ export default async function SettingsSectionPage({
     const format = options.status === 'ok' ? options.data.codeFormat : null;
     content = (
       <div className="section-stack">
-        <CodeFormatCard
-          initial={format as StaffCodeFormat | null}
-          initialErrorCode={null}
-          canWrite={session.permissions?.includes('hospital.settings.write') ?? false}
-        />
         <StaffAdmin
           initial={list.status === 'ok' ? list.data : null}
           options={options.status === 'ok' ? options.data : null}
           initialErrorCode={firstError ? serverErrorCode(firstError) : null}
+        />
+        <CodeFormatCard
+          initial={format as StaffCodeFormat | null}
+          initialErrorCode={null}
+          canWrite={session.permissions?.includes('hospital.settings.write') ?? false}
         />
       </div>
     );

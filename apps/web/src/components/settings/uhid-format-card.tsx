@@ -299,7 +299,7 @@ export function UhidFormatCard({
                 />
               </div>
             ) : null}
-            <div className="settings-actions">
+            <div className="settings-actions settings-actions-icons">
               <Button
                 type="button"
                 variant="outline"

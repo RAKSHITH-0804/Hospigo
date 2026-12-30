@@ -1,0 +1,394 @@
+/* opd screens: area styles of the design system. Semantic tokens only. */
+
+/* ---------------------------------------------------------------- OPD queue */
+.opd-queue-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-panel);
+}
+.opd-queue-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+.opd-queue-tools > :has(select) {
+  flex: 0 1 11.25rem;
+}
+.opd-queue-tools select {
+  width: 100%;
+}
+.opd-queue-tools > .kit-search {
+  flex: 1 1 13rem;
+  max-width: 22.5rem;
+}
+.opd-token-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+.opd-person-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.opd-person-name strong {
+  font-size: 0.80625rem;
+  font-weight: 660;
+  line-height: 1.3;
+}
+.opd-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.opd-status-cell small {
+  color: var(--muted-foreground);
+  font-size: 0.70625rem;
+  white-space: nowrap;
+}
+.opd-status-cell small.opd-vitals-missed {
+  color: var(--badge-warning-foreground);
+}
+.opd-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+@media (width < 40rem) {
+  .opd-queue-tools > *,
+  .opd-queue-tools > :has(select),
+  .opd-queue-tools > .kit-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .opd-queue-tools select {
+    max-width: none;
+  }
+  .opd-queue .ui-queue-foot > * {
+    width: 100%;
+  }
+}
+
+/* Six columns beside the side panel: a little less room at the sides of each cell. */
+.opd-queue .ui-table :is(thead th, tbody td) {
+  padding-inline: 0.375rem;
+}
+@container stacking-table (width < 34.6875rem) {
+  .opd-queue .ui-table-wrap.ui-table-wrap .ui-table tbody td[data-label]:not(:empty) {
+    padding-inline-start: 42%;
+  }
+}
+.opd-queue .ui-table td .opd-row-actions [data-slot='button'] {
+  padding-inline: 0.375rem;
+}
+/* The doctor's name and the row buttons stay on one line, as in the approved design. */
+.opd-queue .ui-table td > .ui-two-line > strong,
+.opd-queue .opd-row-actions {
+  white-space: nowrap;
+}
+.opd-queue .opd-row-actions {
+  flex-wrap: nowrap;
+}
+/* The same column shares in the report review strip and in the list under it, so they line up. */
+.opd-queue .ui-table thead th:first-child {
+  width: 7%;
+}
+.opd-queue .ui-table thead th:nth-child(2) {
+  width: 29%;
+}
+.opd-queue .ui-table thead th:last-child {
+  width: 20%;
+}
+.opd-queue .ui-table thead th:nth-last-child(2) {
+  width: 17%;
+}
+.opd-queue .ui-table thead th:nth-last-child(3) {
+  width: 11%;
+}
+.opd-queue .ui-table tr:has(+ .data-table-detail) {
+  border-bottom: 0;
+}
+.opd-queue .data-table-detail textarea {
+  width: 100%;
+}
+/* Symptoms sit under the name, level with it, and "Edit symptoms" always on its own line. */
+.opd-queue [data-testid='symptoms-line'] {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.opd-queue [data-testid='symptoms-line'] .note-text {
+  padding: 0;
+}
+/* a token column as wide as the widest token, so the names start in one line */
+.opd-queue .ui-queue-rows .ui-token {
+  min-width: 2.5rem;
+  text-align: center;
+}
+/* A narrow box: each row is its own bordered block. */
+@container stacking-table (width < 34.6875rem) {
+  .opd-queue .ui-table-wrap.ui-table-wrap {
+    border: 0;
+  }
+  .opd-queue .ui-table-wrap.ui-table-wrap .ui-table tbody tr {
+    margin-block-end: 0.5rem;
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-control);
+  }
+  .opd-queue .ui-table-wrap.ui-table-wrap .ui-table tbody tr:has(+ .data-table-detail) {
+    margin-block-end: 0;
+    border-bottom: 0;
+    border-radius: var(--radius-control) var(--radius-control) 0 0;
+  }
+  .opd-queue .ui-table-wrap.ui-table-wrap .ui-table tbody tr.data-table-detail {
+    border-top: 0;
+    border-radius: 0 0 var(--radius-control) var(--radius-control);
+  }
+  .opd-queue .ui-table-wrap.ui-table-wrap .ui-table tbody tr.data-table-detail td {
+    padding-inline: 0;
+  }
+}
+
+/* One line each for the facts of a row, so the rows stay short beside the side panel. */
+.opd-queue .opd-person > .ui-two-line > small,
+.opd-queue .opd-status-cell [data-slot='badge'],
+.opd-queue .ui-table td > .ui-two-line:not(:has(strong)) {
+  white-space: nowrap;
+}
+
+/* Several doctors at work: one box each, with a gap between them. */
+.opd-queue .ui-queue-current ~ .ui-queue-current {
+  margin-block-start: 0.5rem;
+}
+
+/* ------------------------------------------------------------- Vitals entry */
+/* a tile holds its input, so it is wider than a tile that only shows a reading */
+.ui-vitals.vitals-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+}
+.vitals-grid .ui-vital {
+  padding: 0.5rem 0.625rem;
+}
+.opd-vitals-note {
+  margin-block: 0 0.625rem;
+  color: var(--muted-foreground);
+  font-size: var(--font-size-label);
+}
+.ui-vitals-wrap + .opd-vitals-note {
+  margin-block: 0.625rem 0;
+}
+.opd-vital-history {
+  min-height: var(--size-touch);
+  align-content: center;
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+/* the foot of a form page: a line, then Cancel and the one primary action at the right */
+.opd-form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6875rem;
+  padding-block-start: 0.75rem;
+  border-top: var(--border-width) solid var(--border);
+}
+@media (width < 40rem) {
+  .ui-vitals.vitals-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vitals-grid .ui-vital {
+    padding-inline: 0.375rem;
+  }
+  .vitals-grid .ui-vital input {
+    padding-inline: 0.375rem;
+  }
+  .vitals-grid .ui-vital input::placeholder {
+    font-size: var(--font-size-small);
+  }
+  .opd-form-foot > * {
+    flex: 1 1 8rem;
+  }
+}
+
+/* ------------------------------------------------------------------ New visit */
+.opd-column,
+.opd-fields,
+.opd-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.opd-column {
+  gap: var(--gap-panel);
+}
+.opd-fields {
+  gap: 0.875rem;
+}
+.opd-field {
+  gap: 0.375rem;
+}
+.opd-field-label {
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+.opd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.opd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--size-button-height);
+  padding: 0 0.875rem;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+.opd-chip:has(:checked) {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.opd-doctor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: var(--size-touch);
+  padding: 0.5rem 0.625rem;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.opd-total :is(dt, dd) {
+  color: var(--foreground);
+  font-size: 0.9875rem;
+  font-weight: 750;
+}
+.opd-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-size: var(--font-size-label);
+}
+.opd-note svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.opd-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.opd-pay-title {
+  float: inline-start;
+  width: 100%;
+  padding: 0;
+}
+.opd-pay-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.875rem;
+}
+.opd-pay-row > :not(.opd-pay-remove) {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+/* In a narrow column each payment is one group: mode and amount, the reference, then Remove at the right. */
+.opd-pay {
+  container: opd-pay / inline-size;
+}
+@container opd-pay (width < 34rem) {
+  .opd-pay-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding-block-end: 0.75rem;
+    border-block-end: var(--border-width) solid var(--row-divider);
+  }
+  .opd-pay-row > :only-child,
+  .opd-pay-row > :nth-child(3):not(.opd-pay-remove) {
+    grid-column: 1 / -1;
+  }
+  .opd-pay-row > .opd-pay-remove {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+/* a side panel wide enough for three short boxes: mode, amount and reference in one row */
+@container opd-pay (22rem <= width < 34rem) {
+  .opd-pay-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .opd-pay-row > :nth-child(3):not(.opd-pay-remove) {
+    grid-column: auto;
+  }
+}
+
+/* after payment: the same panels as the form, the saved facts as a list with lines */
+.opd-visit .after-cash-card {
+  padding: var(--space-panel);
+  box-shadow: var(--shadow-panel);
+}
+.opd-visit .after-cash-summary {
+  gap: 0;
+}
+.opd-visit .after-cash-summary > div {
+  padding-block: 0.4375rem;
+  border-bottom: var(--border-width) solid var(--row-divider);
+}
+.opd-visit .after-cash-layout {
+  gap: var(--gap-panel);
+}
+
+/* a print keeps its button at the right of its name, on a phone too */
+.opd-visit .after-cash-row {
+  flex-wrap: nowrap;
+}
+.opd-visit .after-cash-what {
+  flex: 1;
+  min-width: 0;
+}
+
+/* a window opened from a table cell keeps the sizes of a window, not of a row action */
+.ui-table td .modal-panel [data-slot='button'] {
+  min-height: var(--size-button-height);
+  padding-inline: 0.875rem;
+  font-size: 0.8375rem;
+}
+.ui-table td .modal-panel .modal-close {
+  min-height: max(2.375rem, var(--size-button-height));
+  padding: 0;
+}
+@media (pointer: coarse), (max-width: 48rem) {
+  .ui-table td .modal-panel [data-slot='button'] {
+    min-height: var(--size-touch);
+  }
+}
+
+/* a tall patient cell (symptoms, the editor) keeps the initials beside the name */
+.opd-queue .opd-person {
+  align-items: flex-start;
+}

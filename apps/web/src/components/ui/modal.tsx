@@ -1,5 +1,6 @@
 'use client';
 
+import { X } from 'lucide-react';
 import { PageTitleProvider } from '@/components/settings/page-title';
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { overlayKeyDown, useOverlayLifecycle } from '@/components/ui/dialog-behavior';
@@ -18,6 +19,7 @@ export function Modal({
   onClose,
   children,
   narrow,
+  wide,
   size,
   footer,
   form,
@@ -26,6 +28,8 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
   narrow?: boolean;
+  /** A window with a table, a grid of rows, a designer or a long two-column form. */
+  wide?: boolean;
   /** "small" for a window of two or three boxes. */
   size?: 'small';
   /** Save and Cancel, aligned right, under the body (a form window). */
@@ -69,14 +73,20 @@ export function Modal({
           'modal-panel',
           narrow ? 'modal-panel-narrow' : undefined,
           size === 'small' ? 'modal-panel-small' : undefined,
+          wide ? 'modal-panel-wide' : undefined,
         )}
       >
         <div className="modal-head">
-          <h2 id={titleId} className="type-label-strong">
-            {title}
-          </h2>
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            {staffCopy.modal.close}
+          <h2 id={titleId}>{title}</h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="modal-close"
+            aria-label={staffCopy.modal.close}
+            onClick={onClose}
+          >
+            <X aria-hidden="true" />
           </Button>
         </div>
         <div className={cn('modal-body', form && 'modal-body-form')}>

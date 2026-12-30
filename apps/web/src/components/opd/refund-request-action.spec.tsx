@@ -41,7 +41,9 @@ const openForm = (kind: 'REFUND' | 'CANCEL' = 'REFUND') =>
       name: `${kind === 'REFUND' ? copy.requestRefund : copy.cancelVisit}: bill B-26/00001`,
     }),
   );
-const type = (label: string, value: string) =>
+// the label of the reason box carries the required mark
+const reason = new RegExp(`^${copy.reasonLabel}`);
+const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const send = () =>
   act(async () => {
@@ -58,7 +60,7 @@ beforeEach(() => {
 describe('request a refund', () => {
   it('opens a pop-up with the most that can be returned already filled in', () => {
     renderAction();
-    expect(screen.queryByLabelText(copy.reasonLabel)).toBeNull();
+    expect(screen.queryByLabelText(reason)).toBeNull();
     openForm();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect((screen.getByLabelText(copy.amountLabel) as HTMLInputElement).value).toBe('600.00');
@@ -67,7 +69,7 @@ describe('request a refund', () => {
       true,
     );
     fireEvent.click(screen.getAllByRole('button', { name: copy.close })[0]!);
-    expect(screen.queryByLabelText(copy.reasonLabel)).toBeNull();
+    expect(screen.queryByLabelText(reason)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -75,7 +77,7 @@ describe('request a refund', () => {
     renderAction();
     openForm();
     const sendButton = screen.getByRole('button', { name: copy.send }) as HTMLButtonElement;
-    type(copy.reasonLabel, 'Wrong bill');
+    type(reason, 'Wrong bill');
     expect(sendButton.disabled).toBe(false);
     for (const bad of ['0', '0.00', '600.01', '-5', 'abc', '1.234']) {
       type(copy.amountLabel, bad);
@@ -84,7 +86,7 @@ describe('request a refund', () => {
     expect(screen.getByText(copy.amountInvalid)).toBeTruthy();
     type(copy.amountLabel, '250.50');
     expect(sendButton.disabled).toBe(false);
-    type(copy.reasonLabel, '   ');
+    type(reason, '   ');
     expect(sendButton.disabled).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -94,7 +96,7 @@ describe('request a refund', () => {
     renderAction();
     openForm();
     type(copy.amountLabel, '250.50');
-    type(copy.reasonLabel, '  Wrong bill ');
+    type(reason, '  Wrong bill ');
     await send();
     const [call] = calls();
     expect(call).toMatchObject({
@@ -106,7 +108,7 @@ describe('request a refund', () => {
     expect(screen.getByRole('status').textContent).toBe(
       'Request sent for ₹250.50 on bill B-26/00001. An Admin will decide.',
     );
-    expect(screen.queryByLabelText(copy.reasonLabel)).toBeNull();
+    expect(screen.queryByLabelText(reason)).toBeNull();
   });
 
   it('a double click sends ONE request', async () => {
@@ -119,7 +121,7 @@ describe('request a refund', () => {
     );
     renderAction();
     openForm();
-    type(copy.reasonLabel, 'Wrong bill');
+    type(reason, 'Wrong bill');
     const button = screen.getByRole('button', { name: copy.send });
     await act(async () => {
       fireEvent.click(button);
@@ -135,11 +137,11 @@ describe('request a refund', () => {
     fetchMock.mockResolvedValue(json({ code: 'UNAVAILABLE' }, 503));
     renderAction();
     openForm();
-    type(copy.reasonLabel, 'Wrong bill');
+    type(reason, 'Wrong bill');
     await send();
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.unreachable);
     await send();
-    type(copy.reasonLabel, 'Wrong bill again');
+    type(reason, 'Wrong bill again');
     await send();
     type(copy.amountLabel, '100');
     await send();
@@ -152,7 +154,7 @@ describe('request a refund', () => {
   it('explains a refusal in plain words, with the numbers when the amount was too high', async () => {
     renderAction();
     openForm();
-    type(copy.reasonLabel, 'Wrong bill');
+    type(reason, 'Wrong bill');
     fetchMock.mockResolvedValueOnce(
       json({ code: 'REFUND_EXCEEDS_REFUNDABLE', refundablePaise: 50000, pendingPaise: 10000 }, 409),
     );
@@ -167,7 +169,7 @@ describe('request a refund', () => {
     await send();
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.forbidden);
     // the form stays open for another try
-    expect(screen.getByLabelText(copy.reasonLabel)).toBeTruthy();
+    expect(screen.getByLabelText(reason)).toBeTruthy();
   });
 });
 
@@ -178,7 +180,7 @@ describe('cancel a waiting visit', () => {
     openForm('CANCEL');
     expect(screen.getByText(new RegExp(copy.cancelAmountHint))).toBeTruthy();
     type(copy.amountLabel, '0');
-    type(copy.reasonLabel, 'Patient left');
+    type(reason, 'Patient left');
     await send();
     expect(calls()[0]).toMatchObject({
       url: CANCEL_URL,
@@ -193,7 +195,7 @@ describe('cancel a waiting visit', () => {
     renderAction('CANCEL', 0);
     openForm('CANCEL');
     expect((screen.getByLabelText(copy.amountLabel) as HTMLInputElement).value).toBe('0.00');
-    type(copy.reasonLabel, 'Not needed');
+    type(reason, 'Not needed');
     await send();
     expect(calls()[0]!.body.amountPaise).toBe(0);
   });
@@ -201,7 +203,7 @@ describe('cancel a waiting visit', () => {
   it('refuses more than the fee', () => {
     renderAction('CANCEL', 50000);
     openForm('CANCEL');
-    type(copy.reasonLabel, 'Patient left');
+    type(reason, 'Patient left');
     type(copy.amountLabel, '500.01');
     expect((screen.getByRole('button', { name: copy.send }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -213,7 +215,7 @@ describe('cancel a waiting visit', () => {
     fetchMock.mockResolvedValue(json({ code: 'REFUND_REQUEST_OPEN' }, 409));
     renderAction('CANCEL');
     openForm('CANCEL');
-    type(copy.reasonLabel, 'Patient left');
+    type(reason, 'Patient left');
     await send();
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.opd.errors.REFUND_REQUEST_OPEN);
   });

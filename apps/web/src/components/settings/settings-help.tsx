@@ -1,11 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { PageIcon } from '@/components/ui/page-icon';
 import { WorkspaceEyebrow } from '@/components/ui/workspace-eyebrow';
 import { staffCopy } from '@/config/staff-copy';
 
 const copy = staffCopy.settings.help;
+
+/** The id of a help that the page around already tells in its own block: that block is not repeated. */
+export const HelpToldContext = createContext<string | undefined>(undefined);
 
 /**
  * The "About this page" block of a settings page: what the page is, how to set it, an example and
@@ -24,24 +28,30 @@ export function SettingsHelp({
   pageId,
   page: own,
   heading,
+  description,
 }: {
   pageId: string;
   page?: HelpPage;
   /** The page title (the one h1 of a Settings page) with the help button beside it. */
   heading?: string;
+  /** With a heading: the muted line under the title. */
+  description?: string;
 }) {
   const page = own ?? copy.pages[pageId];
   const [open, setOpen] = useState(false);
+  const told = useContext(HelpToldContext);
 
   const toggle = page ? (
     <Button
       type="button"
       variant="outline"
       size="sm"
+      className="settings-help-toggle"
       aria-expanded={open}
       onClick={() => setOpen((v) => !v)}
     >
-      <span aria-hidden="true">ⓘ</span> {open ? copy.hide : copy.show}
+      <span aria-hidden="true">ⓘ</span>{' '}
+      <span className="settings-help-label">{open ? copy.hide : copy.show}</span>
     </Button>
   ) : null;
 
@@ -49,9 +59,15 @@ export function SettingsHelp({
     return (
       <>
         <header className="page-header settings-page-head">
-          <WorkspaceEyebrow title={heading} />
-          <div className="settings-title-row">
-            <h1 className="type-title font-semibold text-foreground">{heading}</h1>
+          <PageIcon />
+          <div className="page-header-main">
+            <WorkspaceEyebrow title={heading} />
+            <h1 className="type-title text-foreground">{heading}</h1>
+            {description ? (
+              <p className="page-header-text text-muted-foreground">{description}</p>
+            ) : null}
+          </div>
+          <div className="page-header-actions" data-settings-actions="">
             {toggle}
           </div>
         </header>
@@ -60,7 +76,7 @@ export function SettingsHelp({
     );
   }
 
-  if (!page) {
+  if (!page || told === pageId) {
     return null;
   }
 

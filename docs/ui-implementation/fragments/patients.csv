@@ -1,0 +1,22 @@
+screen_id,status,evidence
+OPD-101,verified,light-1366-_app_patients.png; light-390-_app_patients.png; dark-320/768/1024/1920 patients
+OPD-102,verified,"quickview-1366.png (phone: panel below list, not captured)"
+OPD-103,verified,light-1366-_app_patients.png; light-390-_app_patients.png
+OPD-104,verified,light-1366-_app_patients_new.png; light-390-_app_patients_new.png; dark-1920-_app_patients_new.png
+OPD-105,verified,dark-768-_app_patients_<id>_edit.png
+OPD-106,verified,samephone-1366.png
+OPD-107,verified,duplicate-1366.png
+OPD-108,verified,light-390-_app_patients_<id>.png; dark-1024-_app_patients_<id>.png
+OPD-109,verified,light-1366-_app_patients_<id>.png
+OPD-110,verified,printmenu-open-1366.png
+OPD-111,verified,history-1366.png
+OPD-121,verified,light-1366-_print_patients_<id>_card.png (unchanged print layout)
+OPD-113,verified,light-1366-_app_patients_<id>_tab_visits.png; waiting-visits-390.png
+OPD-114,verified,symptoms-1366.png
+OPD-115,verified,consult-390.png
+OPD-116,verified,light-390-_app_patients_<id>_tab_bills.png; dark-320 tab_bills
+OPD-117,verified,refund-390.png; cancelvisit-1366.png
+OPD-118,verified,reports-390.png (empty state only; populated list not seen)
+OPD-120,verified,review-390.png (no-match state only)
+NEW-patients-1,verified,billpreview-1366.png; light-390 visits_new (New visit page and payment)
+NEW-patients-2,verified,paid-1366.png; paid-390.png; paidband-1366.png (New visit locked paid view)

@@ -48,7 +48,7 @@ export function OrderSettings() {
 
   if (!settings) return null;
   return (
-    <section className="form-card" aria-label={s.title}>
+    <section className="form-card ph-order-settings" aria-label={s.title}>
       <CardHeading className="type-section-title">{s.title}</CardHeading>
       <CheckField label={s.approval} help={s.approvalHint}>
         <input
@@ -67,7 +67,18 @@ export function OrderSettings() {
           onChange={(event) => setFormat(event.target.value)}
         />
       </FormGrid>
-      <FormActions>
+      <FormActions footer>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setApproval(settings.poRequiresApproval);
+            setFormat(settings.poNumberFormat);
+            setFlash(null);
+          }}
+        >
+          {staffCopy.kit.cancel}
+        </Button>
         <Button type="button" onClick={() => void onSave()}>
           {s.save}
         </Button>

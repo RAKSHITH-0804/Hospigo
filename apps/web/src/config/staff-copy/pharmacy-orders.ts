@@ -91,6 +91,7 @@ export const pharmacyOrdersCopy = {
     reject: 'Send back to draft',
     cancel: 'Cancel the order',
     close: 'Close the order (nothing more is coming)',
+    closeConfirm: 'Close the order',
     edit: 'Change the order',
     print: 'Print the order',
     receive: 'Receive a delivery',

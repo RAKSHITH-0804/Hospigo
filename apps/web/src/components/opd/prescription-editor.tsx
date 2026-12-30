@@ -1,9 +1,11 @@
 'use client';
 
-import { X } from 'lucide-react';
+import { Pill, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { CardHeading } from '@/components/settings/page-title';
 import { Badge } from '@/components/ui/badge';
 import { StockHint } from '@/components/pharmacy/stock-hint';
+import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { InputField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
@@ -151,6 +153,7 @@ export function PrescriptionEditor({
   search,
   hideHeading = false,
   stockCheck = false,
+  panelHead = false,
 }: {
   rows: RxDraft[];
   onChange: (rows: RxDraft[]) => void;
@@ -161,6 +164,8 @@ export function PrescriptionEditor({
   hideHeading?: boolean;
   /** Shows how much of a picked medicine is in stock in this branch (read-only; Pharmacy on, permission held). */
   stockCheck?: boolean;
+  /** The editor draws the head of its panel: "Prescription", with "Add medicine" at the right. */
+  panelHead?: boolean;
 }) {
   const [focusRow, setFocusRow] = useState<number | null>(null);
 
@@ -192,13 +197,27 @@ export function PrescriptionEditor({
     setFocusRow(id);
   }
 
+  const head = panelHead ? (
+    <div className="ui-panel-head">
+      <CardHeading className="ui-panel-title">{copy.heading}</CardHeading>
+      {readOnly ? null : (
+        <Button type="button" variant="outline" className="touch-target" onClick={addRow}>
+          <Plus aria-hidden="true" />
+          {copy.add}
+        </Button>
+      )}
+    </div>
+  ) : hideHeading ? null : (
+    <h2 className="section-heading">{copy.heading}</h2>
+  );
+
   if (readOnly) {
     const shown = rows.filter((r) => rxRowState(r) === 'complete');
     return (
       <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.heading}>
-        {hideHeading ? null : <h2 className="section-heading">{copy.heading}</h2>}
+        {head}
         {shown.length === 0 ? (
-          <p className="type-label text-muted-foreground">{copy.readOnlyEmpty}</p>
+          <EmptyState compact icon={<Pill />} title={copy.readOnlyEmpty} />
         ) : (
           <ul className="flex flex-col gap-[var(--space-3)]">
             {shown.map((row) => (
@@ -212,7 +231,7 @@ export function PrescriptionEditor({
 
   return (
     <section className="flex flex-col gap-[var(--space-2)]" aria-label={copy.heading}>
-      {hideHeading ? null : <h2 className="section-heading">{copy.heading}</h2>}
+      {head}
       {rows.length === 0 ? <p className="type-label text-muted-foreground">{copy.empty}</p> : null}
       {rows.length > 0 ? (
         <p className="type-small text-muted-foreground">{copy.unitsHint}</p>
@@ -311,47 +330,67 @@ export function PrescriptionEditor({
                   {row.mode === 'FREE' ? copy.useList : copy.useFree}
                 </button>
               </div>
-              <InputField
-                id={doseInputId(row.id)}
-                hideLabel
-                label={`${title}: ${copy.dose}`}
-                placeholder={copy.dose}
-                autoComplete="off"
-                value={row.dose}
-                onChange={(e) => update(row.id, { dose: e.target.value })}
-              />
-              <InputField
-                hideLabel
-                label={`${title}: ${copy.frequency}`}
-                placeholder={copy.frequency}
-                autoComplete="off"
-                value={row.frequency}
-                onChange={(e) => update(row.id, { frequency: e.target.value })}
-              />
-              <InputField
-                hideLabel
-                label={`${title}: ${copy.duration}`}
-                placeholder={copy.duration}
-                autoComplete="off"
-                value={row.duration}
-                onChange={(e) => update(row.id, { duration: e.target.value })}
-              />
-              <InputField
-                hideLabel
-                label={`${title}: ${copy.instructions}`}
-                placeholder={copy.instructions}
-                autoComplete="off"
-                value={row.instructions}
-                onChange={(e) => update(row.id, { instructions: e.target.value })}
-                onKeyDown={(e) => {
-                  if (typeof e.key !== 'string') return;
-                  // Enter in the last line's last box starts the next line (fast typing).
-                  if (e.key === 'Enter' && isLast && rxRowState(row) === 'complete') {
-                    e.preventDefault();
-                    addRow();
-                  }
-                }}
-              />
+              <div className="rx-field">
+                <span className="rx-label" aria-hidden="true">
+                  {copy.dose}
+                </span>
+                <InputField
+                  id={doseInputId(row.id)}
+                  hideLabel
+                  label={`${title}: ${copy.dose}`}
+                  placeholder={copy.dose}
+                  autoComplete="off"
+                  value={row.dose}
+                  onChange={(e) => update(row.id, { dose: e.target.value })}
+                />
+              </div>
+              <div className="rx-field">
+                <span className="rx-label" aria-hidden="true">
+                  {copy.frequency}
+                </span>
+                <InputField
+                  hideLabel
+                  label={`${title}: ${copy.frequency}`}
+                  placeholder={copy.frequency}
+                  autoComplete="off"
+                  value={row.frequency}
+                  onChange={(e) => update(row.id, { frequency: e.target.value })}
+                />
+              </div>
+              <div className="rx-field">
+                <span className="rx-label" aria-hidden="true">
+                  {copy.duration}
+                </span>
+                <InputField
+                  hideLabel
+                  label={`${title}: ${copy.duration}`}
+                  placeholder={copy.duration}
+                  autoComplete="off"
+                  value={row.duration}
+                  onChange={(e) => update(row.id, { duration: e.target.value })}
+                />
+              </div>
+              <div className="rx-field">
+                <span className="rx-label" aria-hidden="true">
+                  {copy.instructions}
+                </span>
+                <InputField
+                  hideLabel
+                  label={`${title}: ${copy.instructions}`}
+                  placeholder={copy.instructions}
+                  autoComplete="off"
+                  value={row.instructions}
+                  onChange={(e) => update(row.id, { instructions: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (typeof e.key !== 'string') return;
+                    // Enter in the last line's last box starts the next line (fast typing).
+                    if (e.key === 'Enter' && isLast && rxRowState(row) === 'complete') {
+                      e.preventDefault();
+                      addRow();
+                    }
+                  }}
+                />
+              </div>
               <Button
                 type="button"
                 variant="outline"
@@ -376,11 +415,13 @@ export function PrescriptionEditor({
           </div>
         );
       })}
-      <div>
-        <Button type="button" variant="outline" className="touch-target" onClick={addRow}>
-          {copy.add}
-        </Button>
-      </div>
+      {panelHead ? null : (
+        <div>
+          <Button type="button" variant="outline" className="touch-target" onClick={addRow}>
+            {copy.add}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

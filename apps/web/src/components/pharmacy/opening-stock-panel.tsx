@@ -239,7 +239,7 @@ export function OpeningStockPanel({ canPost }: { canPost: boolean }) {
             onChange={setFile}
           />
         </FormGrid>
-        <FormActions>
+        <FormActions footer>
           <a
             className={buttonVariants({ variant: 'outline' })}
             href={PHARMACY_OPENING_ROUTES.template}

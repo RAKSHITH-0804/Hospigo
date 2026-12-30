@@ -4,6 +4,7 @@
 import { staffCopy } from '@/config/staff-copy';
 import type { InvestigationPrintData } from '@/lib/radiology/types';
 import { investigationBillItems } from './documents';
+import type { PrintTemplate } from './types';
 
 const data = (over: Partial<InvestigationPrintData> = {}): InvestigationPrintData => ({
   duplicate: false,
@@ -106,6 +107,45 @@ describe('the printed bill values (lab tests and scans)', () => {
       const pairs = (byKey(items, key) as { pairs: Array<[string, string]> }).pairs;
       expect(pairs[pairs.length - 1]).toEqual([staffCopy.investigations.print.noRefundNote, '']);
     }
+  });
+
+  it('a design with a Paid value shows the note under it, not as an extra item row', () => {
+    // an extra row overflowed the items box and printed over "Total"
+    const template = {
+      layout: {
+        elements: [{ content: { paragraphs: [{ runs: [{ t: 'field', field: 'paid' }] }] } }],
+      },
+    } as unknown as PrintTemplate;
+    const items = investigationBillItems(data(), 'H', template);
+    for (const key of ['lines', 'linesNumbered']) {
+      expect((byKey(items, key) as { pairs: unknown[] }).pairs).toHaveLength(2);
+    }
+    expect((byKey(items, 'paid') as { text: string }).text.split('\n')[1]).toBe(
+      staffCopy.investigations.print.noRefundNote,
+    );
+    const labOnly = investigationBillItems(data({ hasScans: false }), 'H', template);
+    expect((byKey(labOnly, 'paid') as { text: string }).text).not.toContain('\n');
+  });
+
+  it('a refunded bill carries the note under Payment, so it cannot print over "Refunded"', () => {
+    const run = (field: string) => ({
+      content: { paragraphs: [{ runs: [{ t: 'field', field }] }] },
+    });
+    const template = {
+      layout: { elements: ['paid', 'refunded', 'paymentModes'].map(run) },
+    } as unknown as PrintTemplate;
+    const base = data();
+    const items = investigationBillItems(
+      data({ bill: { ...base.bill, refundedPaise: 10000 } }),
+      'H',
+      template,
+    );
+    const modes = byKey(items, 'paymentModes') as { pairs: Array<[string, string]> };
+    expect(modes.pairs[modes.pairs.length - 1]).toEqual([
+      staffCopy.investigations.print.noRefundNote,
+      '',
+    ]);
+    expect((byKey(items, 'paid') as { text: string }).text).not.toContain('\n');
   });
 
   it('a lab-only bill has no refund note', () => {

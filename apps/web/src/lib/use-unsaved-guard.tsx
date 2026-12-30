@@ -5,11 +5,15 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { staffCopy } from '@/config/staff-copy';
 import { goToAddress } from '@/lib/auth/navigate';
 
-/** The guard of the page that has unsaved changes right now (one at a time), for code outside it. */
-let activeGuard: ((action: () => void) => void) | null = null;
+/**
+ * The guards of the parts that have unsaved changes right now, for code outside them. The newest one asks; when it
+ * goes, the one before it still does.
+ */
+const activeGuards: Array<(action: () => void) => void> = [];
 
 /** Runs `action` after the unsaved-changes question when a page has changes, at once otherwise. */
 export function runWithLeaveGuard(action: () => void): void {
+  const activeGuard = activeGuards[activeGuards.length - 1];
   if (activeGuard) {
     activeGuard(action);
   } else {
@@ -87,11 +91,9 @@ export function useUnsavedGuard(dirty: boolean): {
     if (!dirty) {
       return;
     }
-    activeGuard = guard;
+    activeGuards.push(guard);
     return () => {
-      if (activeGuard === guard) {
-        activeGuard = null;
-      }
+      activeGuards.splice(activeGuards.indexOf(guard), 1);
     };
   }, [dirty, guard]);
 

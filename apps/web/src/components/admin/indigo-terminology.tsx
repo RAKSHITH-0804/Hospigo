@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { InputField, SelectField } from '@/components/ui/field';
+import { FormActions, FormCard, FormGrid } from '@/components/ui/form-blocks';
 import { PageHeader } from '@/components/ui/page-header';
 import { Alert } from '@/components/ui/alert';
 import { staffCopy } from '@/config/staff-copy';
@@ -62,11 +63,8 @@ export function IndigoTerminology({
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.consoleTitle} description={copy.consoleHint} />
-      <section className="hq-form-card">
-        <header className="hq-form-head">
-          <h2 className="type-section-title">{copy.chooseHospital}</h2>
-        </header>
-        <div className="hq-form-body">
+      <FormCard>
+        <FormGrid className="hq-b-pick">
           <SelectField
             label={copy.chooseHospital}
             value={hospitalId}
@@ -78,29 +76,29 @@ export function IndigoTerminology({
               </option>
             ))}
           </SelectField>
-          <div className="terms-grid">
-            {KEYS.map((key) => (
-              <InputField
-                key={key}
-                label={copy.keys[key]!}
-                hint={fill(copy.standard, { text: copy.keys[key]! })}
-                maxLength={60}
-                value={values[key] ?? ''}
-                disabled={busy}
-                onChange={(event) =>
-                  setValues((current) => ({ ...current, [key]: event.target.value }))
-                }
-              />
-            ))}
-          </div>
+        </FormGrid>
+        <div className="terms-grid">
+          {KEYS.map((key) => (
+            <InputField
+              key={key}
+              label={copy.keys[key]!}
+              hint={fill(copy.standard, { text: copy.keys[key]! })}
+              maxLength={60}
+              value={values[key] ?? ''}
+              disabled={busy}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, [key]: event.target.value }))
+              }
+            />
+          ))}
         </div>
-        <footer className="hq-form-foot">
-          {notice ? <Alert tone={notice.ok ? 'success' : 'danger'}>{notice.text}</Alert> : null}
+        {notice ? <Alert tone={notice.ok ? 'success' : 'danger'}>{notice.text}</Alert> : null}
+        <FormActions footer>
           <Button type="button" disabled={busy || !hospitalId} onClick={() => void save()}>
             {busy ? copy.saving : copy.save}
           </Button>
-        </footer>
-      </section>
+        </FormActions>
+      </FormCard>
     </div>
   );
 }

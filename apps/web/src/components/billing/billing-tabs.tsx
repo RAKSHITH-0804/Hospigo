@@ -3,10 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PendingBadge } from '@/components/opd/pending-approvals';
-import { buttonVariants } from '@/components/ui/button';
 import { billingTabHref, type BillingTab } from '@/config/billing';
 import { staffCopy } from '@/config/staff-copy';
-import { cn } from '@/lib/utils';
 
 /** The Billing sections a person may open, as plain links. Not shown when there is only the one already open. */
 export function BillingTabs({ tabs }: { tabs: readonly BillingTab[] }) {
@@ -17,22 +15,14 @@ export function BillingTabs({ tabs }: { tabs: readonly BillingTab[] }) {
   return (
     <nav
       aria-label={staffCopy.billingArea.nav.label}
-      className="no-print flex flex-wrap gap-[var(--space-2)] pb-[var(--space-3)]"
+      className="module-tabs billing-tabline no-print"
     >
       {tabs.map((tab) => {
         const href = billingTabHref(tab);
         const current = pathname === href;
         return (
-          <Link
-            key={tab}
-            href={href}
-            aria-current={current ? 'page' : undefined}
-            className={cn(
-              buttonVariants({ variant: current ? 'default' : 'outline' }),
-              'touch-target',
-            )}
-          >
-            {staffCopy.billingArea.tabs[tab]}
+          <Link key={tab} href={href} aria-current={current ? 'page' : undefined}>
+            {tab === 'dues' ? staffCopy.billingArea.nav.duesTab : staffCopy.billingArea.tabs[tab]}
             {tab === 'refunds' ? <PendingBadge /> : null}
           </Link>
         );

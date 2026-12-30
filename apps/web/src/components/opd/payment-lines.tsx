@@ -43,53 +43,50 @@ export function PaymentLines({
   const split = drafts.length > 1;
   const canAdd = drafts.length < maxLines && drafts.length < modes.length;
   return (
-    <fieldset disabled={disabled} className="flex flex-col gap-[var(--space-2)]">
-      <legend className="section-heading">{copy.paymentHeading}</legend>
+    <fieldset disabled={disabled} className="opd-pay">
+      <legend className="ui-panel-title opd-pay-title">{copy.paymentHeading}</legend>
       {drafts.map((draft, index) => {
         const mode = modes.find((m) => m.code === draft.modeCode);
         const n = index + 1;
         return (
-          <div key={draft.id} className="flex flex-col items-start gap-[var(--space-2)]">
-            <div className="flex flex-wrap items-start gap-[var(--space-2)]">
-              <SelectField
-                label={`${copy.paymentModeLabel} ${n}`}
-                value={draft.modeCode}
-                onChange={(e) => onMode(draft.id, e.target.value)}
-              >
-                {modes.map((m) => (
-                  <option
-                    key={m.code}
-                    value={m.code}
-                    disabled={
-                      m.code !== draft.modeCode && drafts.some((d) => d.modeCode === m.code)
-                    }
-                  >
-                    {m.name}
-                  </option>
-                ))}
-              </SelectField>
-              {split ? (
-                <InputField
-                  label={`${copy.paymentAmountLabel} ${n}`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={draft.amountText}
-                  onChange={(e) => onAmount(draft.id, e.target.value)}
-                />
-              ) : null}
-              {mode?.requiresReference ? (
-                <InputField
-                  label={`${copy.paymentReferenceLabel} ${n}`}
-                  autoComplete="off"
-                  value={draft.reference}
-                  onChange={(e) => onReference(draft.id, e.target.value)}
-                />
-              ) : null}
-            </div>
+          <div key={draft.id} className="opd-pay-row">
+            <SelectField
+              label={`${copy.paymentModeLabel} ${n}`}
+              value={draft.modeCode}
+              onChange={(e) => onMode(draft.id, e.target.value)}
+            >
+              {modes.map((m) => (
+                <option
+                  key={m.code}
+                  value={m.code}
+                  disabled={m.code !== draft.modeCode && drafts.some((d) => d.modeCode === m.code)}
+                >
+                  {m.name}
+                </option>
+              ))}
+            </SelectField>
+            {split ? (
+              <InputField
+                label={`${copy.paymentAmountLabel} ${n}`}
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.amountText}
+                onChange={(e) => onAmount(draft.id, e.target.value)}
+              />
+            ) : null}
+            {mode?.requiresReference ? (
+              <InputField
+                label={`${copy.paymentReferenceLabel} ${n}`}
+                autoComplete="off"
+                value={draft.reference}
+                onChange={(e) => onReference(draft.id, e.target.value)}
+              />
+            ) : null}
             {split ? (
               <Button
                 type="button"
                 variant="outline"
+                className="touch-target opd-pay-remove"
                 aria-label={`${copy.removePayment} ${n}`}
                 onClick={() => onRemove(draft.id)}
               >

@@ -173,6 +173,22 @@ describe('NewVisitForm', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('shows doctors available today in bold, others dimmed; outside timings counts as available', () => {
+    route({});
+    render(<NewVisitForm patient={patient} doctors={doctors} paymentModes={paymentModes} />);
+    for (const name of ['Dr Meena', 'Dr Iyer']) {
+      expect(screen.getByText(name).className).toBe('type-label-strong');
+    }
+    const dimmed = screen.getByText('Dr Rao');
+    expect(dimmed.className).toBe('type-label font-normal');
+    // Dimmed by the muted text colour only: fading the whole row would hurt contrast.
+    expect(dimmed.closest('label')?.className).not.toContain('opacity');
+    // Still marked and still selectable while outside timings.
+    expect(screen.getByText(copy.doctorOutsideTimings)).toBeTruthy();
+    const outside = screen.getByRole('radio', { name: /Dr Iyer/ }) as HTMLInputElement;
+    expect(outside.disabled).toBe(false);
+  });
+
   it('shows the fee of the chosen visit type; a missing fee is shown as a dash, not as zero', () => {
     route({});
     render(<NewVisitForm patient={patient} doctors={doctors} paymentModes={paymentModes} />);

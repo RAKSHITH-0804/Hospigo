@@ -1,0 +1,103 @@
+/* dashboard screens: area styles of the design system. Semantic tokens only. */
+
+.dash-home,
+.dash-insights,
+.dash-loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+  min-width: 0;
+}
+.dash-home .dash-insights {
+  margin-block-start: 0;
+  container-type: inline-size;
+}
+.dash-loading {
+  container-type: inline-size;
+}
+.dash-home .page-header-actions > div {
+  padding-block-end: 0;
+}
+.dash-notice {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-control);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+/* what the combined view means: its own compact line under the header, so the title keeps one line */
+.dash-branch-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--font-size-label);
+}
+
+/* Charts and the attention list: panels side by side when there is room. */
+.dash-row {
+  display: grid;
+  gap: var(--gap-panel);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.dash-row:empty {
+  display: none;
+}
+.dash-row > * {
+  min-width: 0;
+}
+@container (min-width: 48rem) {
+  .dash-row-analytics:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dash-row-analytics:has(> :nth-child(3)) > :first-child {
+    grid-column: 1 / -1;
+  }
+  .dash-row-bottom:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+}
+@container (min-width: 62rem) {
+  .dash-row-analytics:has(> :nth-child(3)) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .dash-row-analytics:has(> :nth-child(3)) > :first-child {
+    grid-column: auto;
+  }
+}
+.dash-row .ui-panel-head {
+  margin-block-end: 0.75rem;
+}
+/* the two big panels of a row are one height */
+.dash-row-analytics > * {
+  align-self: stretch;
+}
+
+.dash-skeleton-tile {
+  height: 7.5rem;
+}
+.dash-skeleton-panel {
+  height: var(--size-chart-height);
+}
+
+/* a person with no number cards (a pharmacist) leaves no empty gap above the tiles */
+.dash-insights > .kit-stat-wrap:has(> .kit-stat-row:empty) {
+  display: none;
+}
+
+/* the money line has the wide panel of its row, so its plot is taller */
+.dash-row-bottom .area-chart {
+  grid-template-rows: clamp(6.4375rem, 11.75vw, 13.125rem) auto;
+}
+
+/* phone cards are as tall as their words: no room is held for a second label line */
+@media (width < 40rem) {
+  .dash-insights .kit-stat-row[data-layout='stacked'] > .kit-stat {
+    justify-content: flex-start;
+    min-height: 0;
+  }
+  .dash-insights .kit-stat-row[data-layout='stacked'] > .kit-stat .kit-stat-label {
+    min-height: 0;
+  }
+}

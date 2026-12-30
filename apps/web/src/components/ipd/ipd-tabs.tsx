@@ -17,7 +17,7 @@ export function IpdTabs({ items }: { items: IpdTabItem[] }) {
   return (
     <nav
       aria-label={staffCopy.ipd.tabs.label}
-      className="flex flex-wrap gap-[var(--space-2)] pb-[var(--space-3)]"
+      className="module-tabs flex flex-wrap gap-[var(--space-2)] pb-[var(--space-3)]"
     >
       {items.map((item) => (
         <Link

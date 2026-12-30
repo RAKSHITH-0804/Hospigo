@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InputField, SelectField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffCopy } from '@/config/staff-copy';
@@ -209,7 +210,7 @@ export function NewScanOrder({
 
   return (
     <Modal title={copy.dialogTitle} onClose={onClose} form>
-      <div className="section-stack">
+      <div className="section-stack rad-dialog">
         <p className="type-small text-muted-foreground">{copy.intro}</p>
         {error ? <Alert tone="danger">{error}</Alert> : null}
 
@@ -329,91 +330,93 @@ export function NewScanOrder({
           )}
         </fieldset>
 
-        <fieldset className="dialog-group" disabled={busy}>
-          <legend className="type-label-strong">{copy.scansGroup}</legend>
-          <p className="type-label text-muted-foreground">{copy.scansHint}</p>
-          <SearchBox
-            label={copy.scanSearchLabel}
-            placeholder={copy.scanSearchPlaceholder}
-            value={scanQuery}
-            autoComplete="off"
-            onChange={(e) => setScanQuery(e.target.value)}
-          />
-          {scanHits && scanHits.length > 0 ? (
-            <ul className="flex flex-col gap-[var(--space-1)]" aria-label={copy.scanSearchLabel}>
-              {scanHits.map((s) => (
-                <li key={s.id}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="touch-target w-full justify-start"
-                    onClick={() => addScan(s)}
-                  >
-                    {s.name}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {scanHits && scanHits.length === 0 ? (
-            <p className="type-label text-muted-foreground" role="status">
-              {copy.scanNone}
-            </p>
-          ) : null}
-          {scans.length > 0 ? (
-            <ul className="flex flex-wrap gap-[var(--space-2)]">
-              {scans.map((s) => (
-                <li key={s.id}>
-                  <Badge variant="info" className="gap-[var(--space-1)]">
-                    {s.name}
-                    <button
+        <div className="rad-order-cols">
+          <fieldset className="dialog-group" disabled={busy}>
+            <legend className="type-label-strong">{copy.scansGroup}</legend>
+            <p className="type-label text-muted-foreground">{copy.scansHint}</p>
+            <SearchBox
+              label={copy.scanSearchLabel}
+              placeholder={copy.scanSearchPlaceholder}
+              value={scanQuery}
+              autoComplete="off"
+              onChange={(e) => setScanQuery(e.target.value)}
+            />
+            {scanHits && scanHits.length > 0 ? (
+              <ul className="flex flex-col gap-[var(--space-1)]" aria-label={copy.scanSearchLabel}>
+                {scanHits.map((s) => (
+                  <li key={s.id}>
+                    <Button
                       type="button"
-                      className="inline-flex"
-                      aria-label={fill(copy.scanRemove, { name: s.name })}
-                      onClick={() => {
-                        keyRef.current = newIdempotencyKey();
-                        setScans(scans.filter((x) => x.id !== s.id));
-                      }}
+                      variant="outline"
+                      className="touch-target w-full justify-start"
+                      onClick={() => addScan(s)}
                     >
-                      <X aria-hidden="true" className="size-[var(--size-icon-menu)]" />
-                    </button>
-                  </Badge>
-                </li>
+                      {s.name}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {scanHits && scanHits.length === 0 ? (
+              <p className="type-label text-muted-foreground" role="status">
+                {copy.scanNone}
+              </p>
+            ) : null}
+            {scans.length > 0 ? (
+              <ul className="flex flex-wrap gap-[var(--space-2)]">
+                {scans.map((s) => (
+                  <li key={s.id}>
+                    <Badge variant="info" className="gap-[var(--space-1)]">
+                      {s.name}
+                      <button
+                        type="button"
+                        className="inline-flex"
+                        aria-label={fill(copy.scanRemove, { name: s.name })}
+                        onClick={() => {
+                          keyRef.current = newIdempotencyKey();
+                          setScans(scans.filter((x) => x.id !== s.id));
+                        }}
+                      >
+                        <X aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+                      </button>
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </fieldset>
+
+          <fieldset className="dialog-group" disabled={busy}>
+            <legend className="type-label-strong">{copy.referralGroup}</legend>
+            <p className="type-label text-muted-foreground">{copy.referralHint}</p>
+            <SelectField
+              label={copy.referralLabel}
+              value={doctorId}
+              onChange={(e) => {
+                keyRef.current = newIdempotencyKey();
+                setDoctorId(e.target.value);
+              }}
+            >
+              <option value="">{copy.walkInOption}</option>
+              {doctors.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
               ))}
-            </ul>
-          ) : null}
-        </fieldset>
+            </SelectField>
+            <Checkbox
+              label={copy.emergencyLabel}
+              hint={copy.emergencyHint}
+              checked={emergency}
+              onChange={(e) => {
+                keyRef.current = newIdempotencyKey();
+                setEmergency(e.target.checked);
+              }}
+            />
+          </fieldset>
+        </div>
 
-        <fieldset className="dialog-group" disabled={busy}>
-          <legend className="type-label-strong">{copy.referralGroup}</legend>
-          <p className="type-label text-muted-foreground">{copy.referralHint}</p>
-          <SelectField
-            label={copy.referralLabel}
-            value={doctorId}
-            onChange={(e) => {
-              keyRef.current = newIdempotencyKey();
-              setDoctorId(e.target.value);
-            }}
-          >
-            <option value="">{copy.walkInOption}</option>
-            {doctors.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </SelectField>
-          <Checkbox
-            label={copy.emergencyLabel}
-            hint={copy.emergencyHint}
-            checked={emergency}
-            onChange={(e) => {
-              keyRef.current = newIdempotencyKey();
-              setEmergency(e.target.checked);
-            }}
-          />
-        </fieldset>
-
-        <div className="flex flex-wrap justify-end gap-[var(--space-2)]">
+        <FormActions footer>
           <Button type="button" variant="outline" className="touch-target" onClick={onClose}>
             {copy.close}
           </Button>
@@ -425,7 +428,7 @@ export function NewScanOrder({
           >
             {busy ? copy.creating : copy.create}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Modal>
   );

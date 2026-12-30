@@ -270,6 +270,7 @@ describe('the Modules matrix', () => {
     await waitFor(() => expect(screen.getByText(m.savedOk)).toBeTruthy());
     await settled();
     fireEvent.click(screen.getByRole('tab', { name: hq.tabBranches }));
+    fireEvent.click(screen.getByRole('button', { name: b.viewCards }));
     const card = screen.getByText('Main Branch').closest('article')!;
     expect(card.textContent).toContain('Inpatient');
     expect(card.textContent).toContain('3 of 3 modules enabled');
@@ -366,6 +367,7 @@ describe('the Branches panel', () => {
       },
     });
     page(ALL_PERMISSIONS, 'branches');
+    fireEvent.click(screen.getByRole('button', { name: b.viewCards }));
     const east = screen.getByText('East Wing').closest('article')!;
     fireEvent.click(within(east).getByRole('button', { name: b.newCode }));
     const dialog = screen.getByRole('dialog', { name: b.newCodeTitle });

@@ -34,8 +34,12 @@ export const activityCopy = {
   navLabel: 'Activity log',
   pageTitle: 'Activity log',
   title: 'Activity log',
-  hospitalDescription:
-    'Who did what, where and when: sign-ins, every save, upload, print and download, and every refused action. Newest first. The record is shown by its number only; no medical details are kept here.',
+  hospitalDescription: 'Who did what, where and when. Newest first.',
+  /** Under the lines: what is logged, and what never is. */
+  hospitalDetail:
+    'Sign-ins, every save, upload, print and download, and every refused action. The record is shown by its number only; no medical details are kept here.',
+  panelTitle: 'Hospital activity log',
+  hqPanelTitle: 'Every hospital and HQ',
   scopeBranches: 'You see the lines of the branches you manage.',
   scopeHospital: 'You see the whole hospital.',
   hqTitle: 'Activity log',

@@ -21,8 +21,8 @@ export const penConfig = {
   fingerScrollFactor: 1,
   /** The converted text of a block is looked for again this often while it says Converting. */
   pollMs: 2500,
-  /** Preview of written blocks: the writing is shown at most this many lines tall. */
-  previewMaxLines: 6,
+  /** Printing: long handwriting is cut into pieces of this many lines, so a page break falls between pieces. */
+  printChunkLines: 8,
   /** The biggest body the web accepts for one block (the API limit of 2 MB plus room for the JSON around it). */
   maxBodyBytes: 2 * 1024 * 1024 + 64 * 1024,
   /** Marks a stroke point list as a version-1 document. */

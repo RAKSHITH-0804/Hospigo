@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { OpdRefundsSection } from '@/components/billing/opd-refunds-section';
 import { ApprovalsScreen } from '@/components/ipd/approvals-screen';
 import { ReturnsScreen } from '@/components/pharmacy/returns-screen';
+import { AllBranchesToggle } from '@/components/shell/all-branches-toggle';
 import { PageHeader } from '@/components/ui/page-header';
 import {
   billingAccess,
@@ -55,24 +56,35 @@ export default async function BillingRefundsPage({
   ]);
 
   return (
-    <div className="section-stack">
-      {opd ? <OpdRefundsSection loaded={opd} session={session} pageHref={PAGE_HREF} /> : null}
+    <div className="section-stack content-container-inner billing-refunds">
+      <PageHeader
+        title={copy.title}
+        actions={
+          opd && session.canSwitchBranch === true ? (
+            <AllBranchesToggle href={`${PAGE_HREF}?status=${opd.filter}`} active={opd.all} inline />
+          ) : undefined
+        }
+      />
+      {opd ? (
+        <OpdRefundsSection embedded loaded={opd} session={session} pageHref={PAGE_HREF} />
+      ) : null}
       {ipd ? (
-        <section aria-label={copy.ipdTitle}>
-          <ApprovalsScreen
-            title={copy.ipdTitle}
-            description={copy.ipdDescription}
-            initial={ipd.status === 'ok' ? ipd.data : null}
-            initialErrorCode={ipd.status === 'ok' ? null : serverErrorCode(ipd)}
-            canOpenFiles={permissions.includes('ipd.admissions.read')}
-          />
-        </section>
+        <ApprovalsScreen
+          embedded
+          title={copy.ipdTitle}
+          description={copy.ipdDescription}
+          initial={ipd.status === 'ok' ? ipd.data : null}
+          initialErrorCode={ipd.status === 'ok' ? null : serverErrorCode(ipd)}
+          canOpenFiles={permissions.includes('ipd.admissions.read')}
+        />
       ) : null}
       {returns ? (
-        <section aria-label={copy.pharmacyTitle} className="section-stack content-container-inner">
-          <PageHeader title={copy.pharmacyTitle} description={copy.pharmacyDescription} />
-          <ReturnsScreen initial={returns.status === 'ok' ? returns.data : null} />
-        </section>
+        <div className="ui-panel ui-panel-table" title={copy.pharmacyDescription}>
+          <ReturnsScreen
+            title={copy.pharmacyTitle}
+            initial={returns.status === 'ok' ? returns.data : null}
+          />
+        </div>
       ) : null}
     </div>
   );

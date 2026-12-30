@@ -2,10 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/button';
-import { InputField, SelectField } from '@/components/ui/field';
-import { PageHeader } from '@/components/ui/page-header';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { InputField, SelectField } from '@/components/ui/field';
+import { FileField, FormActions, FormCard, FormGrid } from '@/components/ui/form-blocks';
+import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
+import { TwoLine } from '@/components/ui/two-line';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
 import {
@@ -21,6 +26,8 @@ import {
 
 const copy = staffCopy.library;
 const DOC_TYPES = Object.keys(copy.docTypes);
+
+type TemplateRow = LibraryOverview['templates'][number];
 
 type Notice = { ok: boolean; text: string } | null;
 
@@ -78,30 +85,31 @@ function AssignPanel({
   }
 
   return (
-    <section className="hq-card">
-      <h2 className="type-section-title">{copy.assignHeading}</h2>
-      <SelectField
-        label={staffCopy.terms.chooseHospital}
-        value={hospitalId}
-        onChange={(event) => setHospitalId(event.target.value)}
-      >
-        {hospitals.map((h) => (
-          <option key={h.id} value={h.id}>
-            {h.name}
-          </option>
-        ))}
-      </SelectField>
-      <div className="settings-columns">
+    <FormCard title={copy.assignHeading}>
+      <FormGrid>
+        <SelectField
+          label={staffCopy.terms.chooseHospital}
+          value={hospitalId}
+          onChange={(event) => setHospitalId(event.target.value)}
+        >
+          {hospitals.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.name}
+            </option>
+          ))}
+        </SelectField>
+      </FormGrid>
+      <div className="hq-b-groups">
         {DOC_TYPES.map((docType) => {
           const mine = overview.templates.filter((t) => t.docType === docType && !t.retired);
           if (mine.length === 0) {
             return null;
           }
           return (
-            <div key={docType} className="flex flex-col gap-[var(--space-1)]">
-              <p className="type-small font-medium">{copy.docTypes[docType]}</p>
+            <fieldset key={docType} className="hq-b-group">
+              <legend className="type-label-strong">{copy.docTypes[docType]}</legend>
               {mine.map((t) => (
-                <label key={t.id} className="flex items-center gap-[var(--space-1)] type-small">
+                <label key={t.id} className="hq-b-check">
                   <input
                     type="checkbox"
                     checked={templates.includes(t.id)}
@@ -113,36 +121,33 @@ function AssignPanel({
                   {t.name}
                 </label>
               ))}
-            </div>
+            </fieldset>
           );
         })}
-        <div className="flex flex-col gap-[var(--space-1)]">
-          <p className="type-small font-medium">{copy.logosHeading}</p>
-          {overview.logos.map((l) => (
-            <label key={l.id} className="flex items-center gap-[var(--space-1)] type-small">
-              <input
-                type="checkbox"
-                checked={logos.includes(l.id)}
-                disabled={busy}
-                onChange={(event) => toggle(logos, setLogos, l.id, event.target.checked)}
-              />
-              {l.name}
-            </label>
-          ))}
-        </div>
+        {overview.logos.length > 0 ? (
+          <fieldset className="hq-b-group">
+            <legend className="type-label-strong">{copy.logosHeading}</legend>
+            {overview.logos.map((l) => (
+              <label key={l.id} className="hq-b-check">
+                <input
+                  type="checkbox"
+                  checked={logos.includes(l.id)}
+                  disabled={busy}
+                  onChange={(event) => toggle(logos, setLogos, l.id, event.target.checked)}
+                />
+                {l.name}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy || !hospitalId}
-          onClick={() => void save()}
-        >
+      <Message notice={notice} />
+      <FormActions footer>
+        <Button type="button" disabled={busy || !hospitalId} onClick={() => void save()}>
           {copy.assignSave}
         </Button>
-        <Message notice={notice} />
-      </div>
-    </section>
+      </FormActions>
+    </FormCard>
   );
 }
 
@@ -166,6 +171,7 @@ export function IndigoLibrary({
   const [name, setName] = useState('');
   const [logoName, setLogoName] = useState('');
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPick, setLogoPick] = useState(0);
   const hasMissing = overview.samplesMissing > 0;
   const noTemplates = overview.templates.length === 0;
   const noLogos = overview.logos.length === 0;
@@ -229,19 +235,67 @@ export function IndigoLibrary({
     if (ok) {
       setLogoName('');
       setLogoFile(null);
+      setLogoPick((n) => n + 1);
       router.refresh();
     }
   }
 
+  const columns: DataTableColumn<TemplateRow>[] = [
+    {
+      id: 'name',
+      header: copy.templateName,
+      cell: (t) => (
+        <TwoLine
+          primary={t.name}
+          secondary={fill(copy.assignedTo, { count: t.hospitalIds.length })}
+        />
+      ),
+    },
+    {
+      id: 'document',
+      labelOnPhone: true,
+      header: copy.templateDocType,
+      cell: (t) => copy.docTypes[t.docType],
+    },
+    {
+      id: 'paper',
+      labelOnPhone: true,
+      header: staffCopy.settings.printing.paperLabel,
+      cell: (t) => t.paper,
+    },
+    {
+      id: 'actions',
+      header: staffCopy.patients.search.columns.actions,
+      align: 'end',
+      cell: (t) =>
+        t.retired ? (
+          <Badge variant="neutral">{copy.retiredTag}</Badge>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void retire(t.id)}
+          >
+            {copy.retire}
+          </Button>
+        ),
+    },
+  ];
+  const rows = DOC_TYPES.flatMap((type) => overview.templates.filter((t) => t.docType === type));
+
   return (
     <div className="section-stack content-container-inner">
-      <div className="cluster-between">
-        <PageHeader title={copy.consoleTitle} />
-        <Button type="button" disabled={busy} onClick={() => void samples()}>
-          {busy ? copy.addingSamples : copy.addSamples}
-        </Button>
-      </div>
-      <p className="type-label text-muted-foreground">{copy.consoleHint}</p>
+      <PageHeader
+        title={copy.consoleTitle}
+        description={copy.consoleHint}
+        actions={
+          <Button type="button" disabled={busy} onClick={() => void samples()}>
+            {busy ? copy.addingSamples : copy.addSamples}
+          </Button>
+        }
+      />
       {hasMissing ? (
         <p className="type-small">
           {fill(copy.samplesMissing, { count: overview.samplesMissing })}
@@ -249,48 +303,9 @@ export function IndigoLibrary({
       ) : null}
       <Message notice={notice} />
 
-      <div className="settings-columns">
-        <section className="hq-card">
-          <h2 className="type-section-title">{copy.templatesHeading}</h2>
-          {noTemplates ? (
-            <p className="type-small text-muted-foreground">{copy.noTemplates}</p>
-          ) : (
-            DOC_TYPES.map((type) => {
-              const mine = overview.templates.filter((t) => t.docType === type);
-              return !mine.length ? null : (
-                <div key={type} className="flex flex-col gap-[var(--space-1)]">
-                  <p className="type-small font-medium">{copy.docTypes[type]}</p>
-                  <ul className="flex flex-col gap-[var(--space-1)]">
-                    {mine.map((t) => (
-                      <li key={t.id} className="cluster-between type-small">
-                        <span>
-                          {t.name} · {t.paper}
-                          {t.retired ? ` · ${copy.retiredTag}` : ''} ·{' '}
-                          {fill(copy.assignedTo, { count: t.hospitalIds.length })}
-                        </span>
-                        {t.retired ? null : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => void retire(t.id)}
-                          >
-                            {copy.retire}
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })
-          )}
-        </section>
-
-        <div className="flex flex-col gap-[var(--space-3)]">
-          <form onSubmit={(event) => void create(event)} className="hq-card">
-            <h2 className="type-section-title">{copy.newTemplate}</h2>
-            <p className="type-small text-muted-foreground">{copy.newTemplateHint}</p>
+      <form onSubmit={(event) => void create(event)}>
+        <FormCard title={copy.newTemplate} description={copy.newTemplateHint}>
+          <FormGrid>
             <InputField
               label={copy.templateName}
               value={name}
@@ -338,60 +353,69 @@ export function IndigoLibrary({
                 </SelectField>
               </>
             )}
+          </FormGrid>
+          <FormActions footer>
             <Button type="submit" disabled={busy || name.trim() === ''}>
               {busy ? copy.creating : copy.createTemplate}
             </Button>
-          </form>
+          </FormActions>
+        </FormCard>
+      </form>
 
-          <section className="hq-card">
-            <h2 className="type-section-title">{copy.logosHeading}</h2>
-            {noLogos ? (
-              <p className="type-small text-muted-foreground">{copy.noLogos}</p>
-            ) : (
-              <ul className="flex flex-wrap gap-[var(--space-3)]">
-                {overview.logos.map((l) => (
-                  <li key={l.id} className="flex items-center gap-[var(--space-2)] type-small">
-                    <img
-                      src={`/api/staff/indigo/library/logos/${encodeURIComponent(l.id)}/image`}
-                      alt={l.name}
-                      className="library-logo"
-                    />
-                    <span>
-                      {l.name} · {fill(copy.assignedTo, { count: l.hospitalIds.length })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form
-              onSubmit={(event) => void addLogo(event)}
-              className="flex flex-col gap-[var(--space-2)]"
+      <Panel title={copy.templatesHeading} table>
+        {noTemplates ? (
+          <p className="type-small text-muted-foreground">{copy.noTemplates}</p>
+        ) : (
+          <DataTable<TemplateRow> caption={copy.templatesHeading} rows={rows} columns={columns} />
+        )}
+      </Panel>
+
+      <form onSubmit={(event) => void addLogo(event)}>
+        <FormCard title={copy.logosHeading}>
+          {noLogos ? (
+            <p className="type-small text-muted-foreground">{copy.noLogos}</p>
+          ) : (
+            <ul className="hq-b-logos">
+              {overview.logos.map((l) => (
+                <li key={l.id} className="hq-b-logo type-small">
+                  <img
+                    src={`/api/staff/indigo/library/logos/${encodeURIComponent(l.id)}/image`}
+                    alt={l.name}
+                    className="library-logo"
+                  />
+                  <span>
+                    {l.name} · {fill(copy.assignedTo, { count: l.hospitalIds.length })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <FormGrid className="hq-b-logo-fields">
+            <InputField
+              label={copy.logoName}
+              value={logoName}
+              onChange={(e) => setLogoName(e.target.value)}
+              required
+            />
+            <FileField
+              label={copy.uploadLogo}
+              accept="image/png,image/jpeg"
+              file={logoFile}
+              inputKey={logoPick}
+              onChange={setLogoFile}
+            />
+          </FormGrid>
+          <FormActions footer>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={busy || !logoFile || logoName.trim() === ''}
             >
-              <InputField
-                label={copy.logoName}
-                value={logoName}
-                onChange={(e) => setLogoName(e.target.value)}
-                required
-              />
-              <label className="flex flex-col gap-[var(--space-1)] type-small">
-                {copy.uploadLogo}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  onChange={(event) => setLogoFile(event.target.files?.[0] ?? null)}
-                />
-              </label>
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={busy || !logoFile || logoName.trim() === ''}
-              >
-                {copy.logoAdd}
-              </Button>
-            </form>
-          </section>
-        </div>
-      </div>
+              {copy.logoAdd}
+            </Button>
+          </FormActions>
+        </FormCard>
+      </form>
 
       {hasHospitals ? <AssignPanel overview={overview} hospitals={hospitals} /> : null}
     </div>

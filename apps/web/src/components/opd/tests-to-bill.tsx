@@ -2,13 +2,23 @@
 
 import { Alert } from '@/components/ui/alert';
 import { RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { TestsBillPanel } from '@/components/opd/tests-bill-panel';
 import { EmptyState } from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
+import { PersonCell } from '@/components/ui/person-cell';
+import { TokenChip } from '@/components/ui/token-chip';
 import { staffCopy } from '@/config/staff-copy';
 import { fill, formatClock } from '@/lib/opd/clinical-format';
 import { billTests, loadPendingTests, markTestsNotTaken } from '@/lib/opd/tests-client';
@@ -61,6 +71,7 @@ const asRows = (items: PendingVisit[]): Row[] => items.map((i) => ({ ...i, id: i
  * list on screen. The Investigations page passes the calls that bill lab tests and scans together.
  */
 export function TestsToBill({
+  tabs,
   initial,
   paymentModes,
   refreshSeconds,
@@ -69,6 +80,8 @@ export function TestsToBill({
   canCreateScanOrder = false,
   scansLocked = false,
 }: {
+  /** The sections of the page, drawn under its heading. */
+  tabs?: ReactNode;
   initial: PendingTestsResponse;
   paymentModes: Omit<PaymentModesResponse, 'defaultCode'> & { defaultCode: string };
   refreshSeconds: number;
@@ -129,17 +142,12 @@ export function TestsToBill({
     {
       id: 'token',
       header: copy.colToken,
-      cell: (v) => <span className="type-label-strong">{v.token ?? EMPTY_VALUE}</span>,
+      cell: (v) => (v.token ? <TokenChip>{v.token}</TokenChip> : EMPTY_VALUE),
     },
     {
       id: 'patient',
       header: copy.colPatient,
-      cell: (v) => (
-        <div className="flex flex-col">
-          <span className="type-label-strong">{v.patient.name}</span>
-          <span className="type-small text-muted-foreground">{v.patient.uhid}</span>
-        </div>
-      ),
+      cell: (v) => <PersonCell id={v.patient.id} name={v.patient.name} detail={v.patient.uhid} />,
     },
     {
       id: 'doctor',
@@ -170,11 +178,11 @@ export function TestsToBill({
     },
     {
       id: 'actions',
-      header: '',
+      header: copy.colOpen,
       cell: (v) => (
         <Button
           type="button"
-          className="touch-target"
+          size="sm"
           variant={selectedId === v.visitId ? 'outline' : 'default'}
           aria-label={fill(copy.openLabel, { name: v.patient.name })}
           onClick={() => {
@@ -213,10 +221,7 @@ export function TestsToBill({
           </>
         }
       />
-      <p className="type-small text-muted-foreground" role="status">
-        {fill(copy.summary, { count: items.length })} ·{' '}
-        {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
-      </p>
+      {tabs}
       {refreshFailed ? <Alert tone="danger">{copy.refreshFailed}</Alert> : null}
       {scanOrderOpen ? (
         <NewScanOrder
@@ -228,12 +233,18 @@ export function TestsToBill({
         />
       ) : null}
 
-      {items.length === 0 && !selected ? (
-        <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
-      ) : null}
-
-      {items.length > 0 || selected ? (
-        <div className={selected ? 'list-with-panel' : 'list-only'}>
+      <div className={selected ? 'list-with-panel' : 'list-only'}>
+        <Panel
+          table
+          title={copy.title}
+          className="rad-list"
+          action={
+            <p className="type-small text-muted-foreground" role="status">
+              {fill(copy.summary, { count: items.length })} ·{' '}
+              {fill(copy.updatedAt, { time: formatClock(updatedAt) })}
+            </p>
+          }
+        >
           {items.length > 0 ? (
             <DataTable
               columns={columns}
@@ -243,33 +254,36 @@ export function TestsToBill({
               selectedId={selectedId ?? undefined}
             />
           ) : null}
-          {selected ? (
-            <TestsBillPanel
-              key={selected.visitId}
-              visit={selected}
-              paymentModes={paymentModes}
-              submitBill={submitBill}
-              submitNotTaken={notTaken}
-              onDeclined={() => {
-                setBilledVisit(selected);
-                void refresh();
-              }}
-              printPath={printPath}
-              wording={wording}
-              scansLocked={scansLocked}
-              onClose={() => {
-                setSelectedId(null);
-                setBilledVisit(null);
-              }}
-              onReload={() => void refresh()}
-              onBilled={() => {
-                setBilledVisit(selected);
-                void refresh();
-              }}
-            />
+          {items.length === 0 && !selected ? (
+            <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
           ) : null}
-        </div>
-      ) : null}
+        </Panel>
+        {selected ? (
+          <TestsBillPanel
+            key={selected.visitId}
+            visit={selected}
+            paymentModes={paymentModes}
+            submitBill={submitBill}
+            submitNotTaken={notTaken}
+            onDeclined={() => {
+              setBilledVisit(selected);
+              void refresh();
+            }}
+            printPath={printPath}
+            wording={wording}
+            scansLocked={scansLocked}
+            onClose={() => {
+              setSelectedId(null);
+              setBilledVisit(null);
+            }}
+            onReload={() => void refresh()}
+            onBilled={() => {
+              setBilledVisit(selected);
+              void refresh();
+            }}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

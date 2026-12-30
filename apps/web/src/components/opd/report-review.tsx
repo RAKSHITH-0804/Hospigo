@@ -90,7 +90,15 @@ export function ReportReviewDialog({
   }
 
   return (
-    <Modal title={copy.title} onClose={onClose}>
+    <Modal
+      title={copy.title}
+      onClose={onClose}
+      footer={
+        <Button type="button" variant="outline" className="touch-target" onClick={onClose}>
+          {staffCopy.modal.close}
+        </Button>
+      }
+    >
       <div className="flex flex-col gap-[var(--space-3)]">
         <p className="type-small text-muted-foreground">{copy.description}</p>
         <SearchBox

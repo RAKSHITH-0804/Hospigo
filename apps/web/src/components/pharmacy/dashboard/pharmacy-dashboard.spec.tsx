@@ -174,6 +174,14 @@ describe('the Pharmacist dashboard', () => {
     expect(screen.getByRole('link', { name: 'See all 36' })).toBeTruthy();
   });
 
+  it('keeps the waiting prescriptions a table in the main column of a laptop, stacking only on a phone', () => {
+    view(pharmacistData);
+    const table = within(screen.getByTestId('pd-rx-list')).getByRole('table');
+    // the smallest box width of the table tiers: the six short columns are a table from 36rem
+    expect(table.parentElement?.className).toContain('table-stacks-tight');
+    expect(table.className).toContain('data-table-stack');
+  });
+
   it('shows low stock and expiring rows with the figures from the API', () => {
     view(pharmacistData);
     const low = within(screen.getByTestId('pd-low-row'));
@@ -220,10 +228,11 @@ describe('the Pharmacy Admin dashboard', () => {
     expect(screen.queryByRole('heading', { name: copy.search.title })).toBeNull();
   });
 
-  it('shows the money cards with the API figures (dark Sales today card with the bill count)', () => {
+  it('shows the money cards with the API figures (the Sales today card with the bill count)', () => {
     view(adminData);
     const sales = screen.getByTestId('pd-card-sales');
-    expect(sales.getAttribute('data-tone')).toBe('navy');
+    // the approved design has no dark card: a money card like the others
+    expect(sales.className).toContain('kit-stat-money');
     expect(within(sales).getByText('₹18,420.00')).toBeTruthy();
     expect(within(sales).getByText('42 bills')).toBeTruthy();
     expect(within(screen.getByTestId('pd-card-cash')).getByText('₹11,240.00')).toBeTruthy();

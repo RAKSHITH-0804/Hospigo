@@ -5,6 +5,10 @@
 
 export type MainNavTarget = { href: string; match?: string };
 
+/** The HQ home is the hospitals list: besides itself it owns only the hospital pages, never the other /admin pages. */
+const HQ_HOME = '/admin';
+const HQ_HOME_OWNS = `${HQ_HOME}/hospitals`;
+
 /** The main menu: the item with the longest address that is the page itself or a parent of it ("/app" only as itself). */
 export function activeMainHref(
   pathname: string,
@@ -15,13 +19,47 @@ export function activeMainHref(
   let bestLength = -1;
   for (const { href, match } of items) {
     const own = match ?? href;
-    const hit = own === '/app' ? path === '/app' : path === own || path.startsWith(`${own}/`);
+    const parent = own === HQ_HOME ? HQ_HOME_OWNS : own;
+    const hit =
+      own === '/app'
+        ? path === '/app'
+        : path === own || path === parent || path.startsWith(`${parent}/`);
     if (hit && own.length > bestLength) {
       best = href;
       bestLength = own.length;
     }
   }
   return best;
+}
+
+/**
+ * The current page among the pages listed under a main menu item: the longest address that is the page itself or a
+ * parent of it. A child that is the section's own root counts only as itself (else it would match every page).
+ */
+export function activeChildHref(
+  pathname: string,
+  parent: MainNavTarget,
+  children: readonly { href: string; ownsRecords?: boolean }[],
+  /** The ?tab= value of the address, for sections whose pages are tabs of one page. */
+  tab?: string | null,
+): string | undefined {
+  const path = pathname.replace(/\/+$/, '');
+  const root = parent.match ?? parent.href;
+  if (tab) {
+    const onTab = children.find((child) => child.href === `${path}?tab=${tab}`);
+    if (onTab) return onTab.href;
+  }
+  let best: string | undefined;
+  for (const { href } of children) {
+    const hit = path === href || (href !== root && path.startsWith(`${href}/`));
+    if (hit && href.length > (best?.length ?? -1)) {
+      best = href;
+    }
+  }
+  // a record page that no other page claims belongs to the list it was opened from
+  return (
+    best ?? children.find((child) => child.ownsRecords && path.startsWith(`${child.href}/`))?.href
+  );
 }
 
 export type PharmacyNavTarget = {

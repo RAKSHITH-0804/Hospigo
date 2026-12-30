@@ -1,4 +1,7 @@
 import { fallbackParent, hasNoBack, normalizePath } from '@/config/back-routes';
+import { SETTINGS_BASE_ROUTE } from '@/config/settings-sections';
+
+const SETTINGS_PAGE = /^\/app\/settings\/[^/]+$/;
 
 /** The most pages remembered in one visit. Only paths are kept, in memory, never in storage. */
 export const MAX_HISTORY = 50;
@@ -32,9 +35,13 @@ export function backTarget(stack: readonly string[], current: string): string | 
     return null;
   }
   for (let i = stack.length - 1; i >= 0; i -= 1) {
-    if (stack[i] !== page) {
-      return stack[i]!;
+    const earlier = stack[i]!;
+    // the Settings hub is the parent of the settings pages: Back from it never goes down into one of them
+    if (earlier === page || (page === SETTINGS_BASE_ROUTE && SETTINGS_PAGE.test(earlier))) {
+      continue;
     }
+    // from one settings page to another, Back goes to the hub they all sit under
+    return SETTINGS_PAGE.test(page) && SETTINGS_PAGE.test(earlier) ? SETTINGS_BASE_ROUTE : earlier;
   }
   const parent = fallbackParent(page);
   return parent && parent !== page ? parent : null;

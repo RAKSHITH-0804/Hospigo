@@ -4,6 +4,7 @@ import { CardHeading } from '@/components/settings/page-title';
 import { useRef, useState, type FormEvent } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/form-blocks';
 import { InputField } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
 import { saveValidDays } from '@/lib/pharmacy/rx-client';
@@ -17,6 +18,7 @@ type Flash = { kind: 'ok' | 'error'; text: string } | null;
 export function RxDaysSettings({ initial }: { initial: number | null }) {
   const copy = staffCopy.pharmacy.rx.settings;
   const [days, setDays] = useState(initial === null ? '' : String(initial));
+  const [saved, setSaved] = useState(days);
   const [flash, setFlash] = useState<Flash>(null);
   const busy = useRef(false);
 
@@ -37,6 +39,7 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
       return;
     }
     setDays(String(result.data.prescriptionValidDays));
+    setSaved(String(result.data.prescriptionValidDays));
     setFlash({ kind: 'ok', text: copy.saved });
   }
 
@@ -46,7 +49,7 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
         {staffCopy.settings.sections.pharmacyPrescriptions}
       </CardHeading>
       <form
-        className="settings-day-form"
+        className="section-stack ph-day-form"
         noValidate
         aria-label={copy.title}
         onSubmit={(e) => void onSave(e)}
@@ -59,9 +62,19 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
           maxLength={2}
           onChange={(event) => setDays(event.target.value)}
         />
-        <Button type="submit" variant="outline">
-          {copy.save}
-        </Button>
+        <FormActions footer>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setDays(saved);
+              setFlash(null);
+            }}
+          >
+            {staffCopy.kit.cancel}
+          </Button>
+          <Button type="submit">{copy.save}</Button>
+        </FormActions>
       </form>
       {flash ? <Alert tone={flash.kind === 'ok' ? 'success' : 'danger'}>{flash.text}</Alert> : null}
     </section>
@@ -72,6 +85,7 @@ export function RxDaysSettings({ initial }: { initial: number | null }) {
 export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
   const copy = staffCopy.pharmacy.stock.settings;
   const [days, setDays] = useState(initial === null ? '' : String(initial));
+  const [saved, setSaved] = useState(days);
   const [saving, setSaving] = useState(false);
   const [flash, setFlash] = useState<Flash>(null);
 
@@ -97,6 +111,7 @@ export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
       return;
     }
     setDays(String(result.data.expiringSoonDays));
+    setSaved(String(result.data.expiringSoonDays));
     setFlash({ kind: 'ok', text: copy.saved });
   }
 
@@ -106,7 +121,7 @@ export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
         {staffCopy.settings.sections.pharmacyStock}
       </CardHeading>
       <form
-        className="settings-day-form"
+        className="section-stack ph-day-form"
         noValidate
         aria-label={copy.title}
         onSubmit={(e) => void onSave(e)}
@@ -119,9 +134,22 @@ export function ExpiryDaysSettings({ initial }: { initial: number | null }) {
           maxLength={4}
           onChange={(event) => setDays(event.target.value)}
         />
-        <Button type="submit" variant="outline" disabled={saving}>
-          {saving ? copy.saving : copy.save}
-        </Button>
+        <FormActions footer>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => {
+              setDays(saved);
+              setFlash(null);
+            }}
+          >
+            {staffCopy.kit.cancel}
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? copy.saving : copy.save}
+          </Button>
+        </FormActions>
       </form>
       {flash ? <Alert tone={flash.kind === 'ok' ? 'success' : 'danger'}>{flash.text}</Alert> : null}
     </section>

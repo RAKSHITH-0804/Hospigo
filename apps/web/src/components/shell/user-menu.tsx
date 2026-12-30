@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, UserRound } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, LogOut, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -23,6 +23,7 @@ export function UserMenu({
   userId,
   photoVersion,
   photoKind = 'HOSPITAL',
+  onSwitchBranch,
 }: {
   displayName: string;
   email: string;
@@ -34,10 +35,16 @@ export function UserMenu({
   userId?: string | null;
   photoVersion?: string | null;
   photoKind?: PhotoKind;
+  /** Only for a person who may change branch: opens the branch list of the top bar. */
+  onSwitchBranch?: () => void;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const roles = roleCodes.length ? roleCodes : [];
+  // the line under the name: the first role and the branch
+  const meta = [roles[0] ? formatRoleLabel(roles[0]) : null, branchName]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Menu
@@ -57,7 +64,11 @@ export function UserMenu({
             photoVersion={photoVersion}
             kind={photoKind}
           />
-          <span className="shell-user-name type-label">{displayName}</span>
+          <span className="shell-user-text">
+            <span className="shell-user-name">{displayName}</span>
+            <span className="shell-user-meta">{meta}</span>
+          </span>
+          <ChevronDown aria-hidden="true" className="shell-user-chevron" />
         </button>
       )}
     >
@@ -78,6 +89,8 @@ export function UserMenu({
                   {email}
                 </span>
               </Tooltip>
+              {hospitalName ? <span className="shell-user-menu-line">{hospitalName}</span> : null}
+              {branchName ? <span className="shell-user-menu-line">{branchName}</span> : null}
               <div className="shell-user-menu-roles" data-testid="user-menu-roles">
                 {roles.map((code) => (
                   <Badge key={code} variant="neutral">
@@ -87,20 +100,6 @@ export function UserMenu({
               </div>
             </div>
           </div>
-          <dl className="shell-user-menu-dl">
-            {branchName ? (
-              <div className="shell-user-menu-row">
-                <dt>{staffCopy.shell.branchCaption}</dt>
-                <dd title={branchName}>{branchName}</dd>
-              </div>
-            ) : null}
-            {hospitalName ? (
-              <div className="shell-user-menu-row">
-                <dt>{staffCopy.shell.hospitalCaption}</dt>
-                <dd title={hospitalName}>{hospitalName}</dd>
-              </div>
-            ) : null}
-          </dl>
           {profileHref ? (
             <Link
               href={profileHref}
@@ -112,6 +111,21 @@ export function UserMenu({
               <UserRound aria-hidden="true" className="shell-menu-icon" />
               {staffCopy.shell.myProfile}
             </Link>
+          ) : null}
+          {onSwitchBranch ? (
+            <button
+              type="button"
+              role="menuitem"
+              data-menu-item
+              className={cn('shell-user-menu-item')}
+              onClick={() => {
+                close();
+                onSwitchBranch();
+              }}
+            >
+              <ArrowLeftRight aria-hidden="true" className="shell-menu-icon" />
+              {staffCopy.shell.switchBranch}
+            </button>
           ) : null}
           <button
             type="button"

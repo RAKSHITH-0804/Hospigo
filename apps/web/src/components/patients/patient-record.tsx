@@ -1,13 +1,21 @@
+import { ArrowLeft } from 'lucide-react';
 import { ReportReviewButton } from '@/components/opd/report-review';
 import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/button';
 import { PatientClinicalHistory } from '@/components/patients/patient-clinical-history';
 import { PatientOverview } from '@/components/patients/patient-overview';
 import { PrintMenu } from '@/components/print/print-menu';
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
+import { Panel } from '@/components/ui/panel';
+import { PersonHeader, type PersonFact } from '@/components/ui/person-header';
+import { TokenChip } from '@/components/ui/token-chip';
+import { Workspace } from '@/components/ui/workspace';
+import { CLINICAL_STATUS_VARIANT } from '@/components/opd/visit-header';
+import { tokenText } from '@/lib/opd/token-label';
 import { staffCopy } from '@/config/staff-copy';
+import { factLine, whole } from '@/components/ui/facts';
 import { ageDisplay, EMPTY_VALUE, formatPhoneDisplay, genderLabel } from '@/lib/patients/format';
-import { initialsOf } from '@/lib/patients/overview';
 import type { FormConfigField, PatientDetail } from '@/lib/patients/types';
 import { cn } from '@/lib/utils';
 import { BillsPanel, VisitsPanel } from '@/components/opd/visit-lists';
@@ -15,7 +23,13 @@ import { PatientReportsPanel } from '@/components/radiology/patient-reports-pane
 import type { PatientReportsTabData } from '@/lib/radiology/types';
 import { newVisitPath } from '@/lib/opd/client';
 import type { BillsTabData, PatientOverviewState, VisitsTabData } from '@/lib/opd/types';
-import { RECORD_TAB_BILLS, RECORD_TAB_REPORTS, RECORD_TAB_VISITS, RecordTabs } from './record-tabs';
+import {
+  RECORD_TAB_BILLS,
+  RECORD_TAB_REPORTS,
+  RECORD_TAB_VISITS,
+  RecordTabs,
+  ViewProfileButton,
+} from './record-tabs';
 import { opdWebConfig } from '@/config/opd';
 
 const copy = staffCopy.patients;
@@ -71,85 +85,131 @@ export function PatientRecord({
   initialTab?: string;
 }) {
   const base = `/app/patients/${encodeURIComponent(patient.id)}`;
-  const line = [
-    patient.uhid,
-    genderLabel(patient.gender),
-    patient.ageYears === null || patient.ageYears === undefined ? EMPTY_VALUE : ageDisplay(patient),
-    formatPhoneDisplay(patient.phone),
-  ]
-    .filter((part) => part && part !== EMPTY_VALUE)
-    .join(' · ');
+  const age =
+    patient.ageYears === null || patient.ageYears === undefined ? EMPTY_VALUE : ageDisplay(patient);
+  const ageGender = [age, genderLabel(patient.gender)].filter((part) => part !== EMPTY_VALUE);
+  const line = factLine(
+    [patient.uhid, ageGender.join(' / ')].filter((part) => part !== '').map(whole),
+  );
+  const phone = formatPhoneDisplay(patient.phone);
+
+  // The facts of the last visit, only when the caller may see visits and there is one.
+  const latest = overview.status === 'ok' ? (overview.data.visits?.items[0] ?? null) : null;
+  const facts: PersonFact[] = [];
+  if (latest) {
+    if (latest.token) {
+      facts.push({
+        label: copy.record.tokenNo,
+        value: <TokenChip>{tokenText(latest.token.label, latest.status)}</TokenChip>,
+      });
+    }
+    facts.push({ label: copy.record.overview.doctor, value: latest.doctor.name });
+    if (latest.doctor.department) {
+      facts.push({ label: copy.record.department, value: latest.doctor.department });
+    }
+    facts.push({
+      label: copy.record.overview.status,
+      value: (
+        <Badge variant={CLINICAL_STATUS_VARIANT[latest.status]}>
+          {staffCopy.opd.clinical.visitStatus[latest.status]}
+        </Badge>
+      ),
+    });
+  }
 
   const hrefFor = (tab: string, pageParam: string) => (page: number) =>
     `${base}?tab=${tab}&${pageParam}=${page}`;
 
-  return (
-    <div className="flex flex-col gap-[var(--space-3)]">
-      <PageHeader
-        title={patient.name}
-        description={line}
-        backHref="/app/patients"
-        leading={
-          <span
-            className="patient-avatar"
-            role="img"
-            aria-label={copy.record.overview.avatarAria.replace('{name}', patient.name)}
+  const actions = (
+    <Panel title={copy.record.actionsTitle} className="record-actions">
+      <div className="record-actions-list">
+        {canCreateVisit ? (
+          <Link href={newVisitPath(patient.id)} className={cn(buttonVariants(), 'touch-target')}>
+            {staffCopy.opd.newVisit.action}
+          </Link>
+        ) : null}
+        {canRaiseReportReview ? <ReportReviewButton presetQuery={patient.uhid} /> : null}
+        {canWrite ? (
+          <Link
+            href={`${base}/edit`}
+            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
           >
-            {initialsOf(patient.name)}
-          </span>
-        }
+            {copy.record.editPatient}
+          </Link>
+        ) : null}
+        <PrintMenu patientId={patient.id} name={patient.name} variant="button" />
+      </div>
+    </Panel>
+  );
+
+  return (
+    <div className="record-page flex flex-col gap-[var(--space-3)]">
+      <PageHeader
+        title={copy.record.pageTitle}
+        description={copy.record.pageLead}
         actions={
-          <>
-            {canCreateVisit ? (
-              <Link
-                href={newVisitPath(patient.id)}
-                className={cn(buttonVariants(), 'touch-target')}
-              >
-                {staffCopy.opd.newVisit.action}
-              </Link>
-            ) : null}
-            {canRaiseReportReview ? <ReportReviewButton presetQuery={patient.uhid} /> : null}
-            <PrintMenu patientId={patient.id} name={patient.name} variant="button" />
-            {canWrite ? (
-              <Link
-                href={`${base}/edit`}
-                className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-              >
-                {copy.record.editAction}
-              </Link>
-            ) : null}
-          </>
+          <Link
+            href="/app/patients"
+            className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+          >
+            <ArrowLeft aria-hidden="true" />
+            {copy.record.registry}
+          </Link>
         }
       />
       <RecordTabs
-        overview={<PatientOverview patient={patient} formFields={formFields} overview={overview} />}
-        initialTab={initialTab}
-        visits={
-          <VisitsPanel
-            tab={visitsTab}
-            hrefFor={hrefFor(RECORD_TAB_VISITS, opdWebConfig.visitsPageParam)}
-            canSeeReceipt={canReadBills}
-            canRequestRefund={canRequestRefund && canReadBills}
-            canSeeTests={canSeeTests}
-            canEditSymptoms={canEditSymptoms}
-            canSeeConsultation={canSeeConsultation}
-            patientId={patient.id}
+        header={
+          <PersonHeader
+            id={patient.id}
+            name={patient.name}
+            nameAs="h2"
+            line={line}
+            phone={phone === EMPTY_VALUE ? undefined : phone}
+            facts={facts}
+            actions={<ViewProfileButton />}
+            avatarLabel={copy.record.overview.avatarAria.replace('{name}', patient.name)}
+            testId="patient-header"
           />
         }
+        overview={
+          <Workspace layout="details">
+            <PatientOverview patient={patient} formFields={formFields} overview={overview} />
+            {actions}
+          </Workspace>
+        }
+        initialTab={initialTab}
+        visits={
+          <Panel title={copy.record.tabVisits} table className="record-panel">
+            <VisitsPanel
+              tab={visitsTab}
+              hrefFor={hrefFor(RECORD_TAB_VISITS, opdWebConfig.visitsPageParam)}
+              canSeeReceipt={canReadBills}
+              canRequestRefund={canRequestRefund && canReadBills}
+              canSeeTests={canSeeTests}
+              canEditSymptoms={canEditSymptoms}
+              canSeeConsultation={canSeeConsultation}
+              patientId={patient.id}
+            />
+          </Panel>
+        }
         bills={
-          <BillsPanel
-            tab={billsTab}
-            hrefFor={hrefFor(RECORD_TAB_BILLS, opdWebConfig.billsPageParam)}
-            canReadBills={canReadBills}
-            canRequestRefund={canRequestRefund}
-          />
+          <Panel title={copy.record.tabBills} table className="record-panel">
+            <BillsPanel
+              tab={billsTab}
+              hrefFor={hrefFor(RECORD_TAB_BILLS, opdWebConfig.billsPageParam)}
+              canReadBills={canReadBills}
+              canRequestRefund={canRequestRefund}
+            />
+          </Panel>
         }
         reports={
           reportsTab ? (
-            <PatientReportsPanel
-              tab={reportsTab}
-              hrefFor={hrefFor(RECORD_TAB_REPORTS, opdWebConfig.reportsPageParam)}
-            />
+            <Panel title={copy.record.tabReports} table className="record-panel">
+              <PatientReportsPanel
+                tab={reportsTab}
+                hrefFor={hrefFor(RECORD_TAB_REPORTS, opdWebConfig.reportsPageParam)}
+              />
+            </Panel>
           ) : undefined
         }
       />

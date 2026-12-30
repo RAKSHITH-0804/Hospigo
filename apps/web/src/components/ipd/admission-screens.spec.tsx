@@ -237,8 +237,12 @@ describe('New admission', () => {
 
   const fillIn = async () => {
     await choosePatient();
-    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
-    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant, { exact: false }), {
+      target: { value: 'd-1' },
+    });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason, { exact: false }), {
+      target: { value: 'Fever' },
+    });
   };
 
   it('refuses a half typed admission time, and sends a whole one on the hospital clock', async () => {
@@ -290,8 +294,8 @@ describe('New admission', () => {
     await choosePatient();
     fireEvent.click(admit);
     expect(banner()).toBe(copy.admit.needDoctor);
-    const consultant = screen.getByLabelText(copy.admit.consultant);
-    const reason = screen.getByLabelText(copy.admit.reason);
+    const consultant = screen.getByLabelText(copy.admit.consultant, { exact: false });
+    const reason = screen.getByLabelText(copy.admit.reason, { exact: false });
     expect(lineOf(consultant)).toBe(lines.consultant);
     expect(lineOf(reason)).toBe(lines.reason);
     expect(document.activeElement).toBe(consultant);
@@ -328,8 +332,12 @@ describe('New admission', () => {
     };
   };
   const admitWithoutBed = async () => {
-    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
-    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant, { exact: false }), {
+      target: { value: 'd-1' },
+    });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason, { exact: false }), {
+      target: { value: 'Fever' },
+    });
     fireEvent.click(screen.getByRole('button', { name: copy.admit.withoutBed }));
     await waitFor(() => expect(send).toHaveBeenCalled());
     return send.mock.calls[0]![2] as Record<string, unknown>;
@@ -423,8 +431,12 @@ describe('New admission', () => {
     show(false);
     expect(screen.queryByRole('button', { name: copy.admit.confirm })).toBeNull();
     await choosePatient();
-    fireEvent.change(screen.getByLabelText(copy.admit.consultant), { target: { value: 'd-1' } });
-    fireEvent.change(screen.getByLabelText(copy.admit.reason), { target: { value: 'Fever' } });
+    fireEvent.change(screen.getByLabelText(copy.admit.consultant, { exact: false }), {
+      target: { value: 'd-1' },
+    });
+    fireEvent.change(screen.getByLabelText(copy.admit.reason, { exact: false }), {
+      target: { value: 'Fever' },
+    });
     fireEvent.click(screen.getByRole('button', { name: copy.admit.withoutBed }));
     await waitFor(() => expect(banner()).toBe(copy.errors.conflicts.PATIENT_ALREADY_ADMITTED));
     expect(screen.getByText(copy.fieldErrors.patientAdmitted)).toBeTruthy();
@@ -524,8 +536,11 @@ describe('Admissions list and patient file', () => {
 
   it('shows the file; each button only for who may', () => {
     const { rerender } = render(view());
-    expect(screen.getByRole('heading', { level: 1, name: 'Suresh Patil' })).toBeTruthy();
-    expect(screen.getByText('Dr. Prakash Rao')).toBeTruthy();
+    // the page is the inpatient file; the patient is named on the card under it
+    expect(screen.getByRole('heading', { level: 1, name: copy.file.title })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Suresh Patil' })).toBeTruthy();
+    // the consultant is on the card and in the overview
+    expect(screen.getAllByText('Dr. Prakash Rao')).toHaveLength(2);
     // the IP number is the first row of the admission details
     const first = screen.getByText(copy.admit.ipNumber, { selector: 'dt' });
     expect(first.closest('.ipd-details')?.querySelector('dt')).toBe(first);
@@ -790,7 +805,7 @@ describe('Admissions list and patient file', () => {
       fireEvent.click(button(copy.file.edit)!);
     });
     const dialog = screen.getByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText(copy.admit.reason), {
+    fireEvent.change(within(dialog).getByLabelText(copy.admit.reason, { exact: false }), {
       target: { value: 'Dengue' },
     });
     await act(async () => {

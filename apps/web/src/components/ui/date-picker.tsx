@@ -328,11 +328,12 @@ export function DatePicker({
           onClick={toggle}
           className={cn(
             fieldControlClass,
-            'border-[var(--input-border)] text-left',
+            'inline-flex items-center justify-between gap-[var(--space-2)] border-[var(--input-border)] text-left',
             value ? '' : 'text-muted-foreground',
           )}
         >
           {shown}
+          <CalendarDays aria-hidden="true" className="size-[var(--size-icon-menu)] shrink-0" />
         </button>
       )}
       {typed && !shownError ? (

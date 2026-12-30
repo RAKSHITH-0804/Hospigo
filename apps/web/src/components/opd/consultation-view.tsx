@@ -41,11 +41,13 @@ function NoteBlock({
   return (
     <Block label={label}>
       {doc ? (
-        <InkSvg
-          doc={doc}
-          label={fill(copy.penLabel, { field: label.toLowerCase() })}
-          className="w-full"
-        />
+        <div className="ink-scroll" tabIndex={0}>
+          <InkSvg
+            doc={doc}
+            label={fill(copy.penLabel, { field: label.toLowerCase() })}
+            className="w-full"
+          />
+        </div>
       ) : null}
       {text ? <p className="type-small whitespace-pre-wrap">{text}</p> : null}
     </Block>
@@ -166,7 +168,20 @@ export function ConsultationViewButton({
         {copy.view}
       </Button>
       {open ? (
-        <Modal title={fill(copy.title, { date })} onClose={() => setOpen(false)}>
+        <Modal
+          title={fill(copy.title, { date })}
+          onClose={() => setOpen(false)}
+          footer={
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              onClick={() => setOpen(false)}
+            >
+              {copy.close}
+            </Button>
+          }
+        >
           {state.phase === 'loading' ? <p className="type-label">{copy.loading}</p> : null}
           {state.phase === 'error' ? (
             <div className="flex flex-col items-start gap-[var(--space-2)]">

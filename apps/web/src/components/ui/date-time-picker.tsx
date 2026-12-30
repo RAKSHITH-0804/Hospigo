@@ -116,6 +116,7 @@ export function DateTimePicker({
   withTime = false,
   min,
   max,
+  hint,
   error,
   disabled,
 }: {
@@ -126,6 +127,8 @@ export function DateTimePicker({
   /** First and last day that may be picked ("YYYY-MM-DD"). */
   min?: string;
   max?: string;
+  /** A short note under the box, read out with it. */
+  hint?: string;
   error?: string;
   disabled?: boolean;
 }) {
@@ -330,7 +333,7 @@ export function DateTimePicker({
   const clock = picked.clock;
 
   return (
-    <FieldShell label={label} htmlFor={fieldId} error={shownError}>
+    <FieldShell label={label} htmlFor={fieldId} hint={hint} error={shownError}>
       <div ref={rootRef} onBlur={onBlur}>
         <div ref={boxRef} className="dtp-box">
           <input
@@ -342,7 +345,9 @@ export function DateTimePicker({
             placeholder={withTime ? copy.typedDateTimePlaceholder : copy.typedPlaceholder}
             value={text}
             aria-invalid={shownError ? true : undefined}
-            aria-describedby={shownError ? `${fieldId}-error` : undefined}
+            aria-describedby={
+              shownError ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined
+            }
             onChange={(e) => onTyped(e.target.value)}
             onBlur={settle}
             onKeyDown={(e) => {

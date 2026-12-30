@@ -45,6 +45,15 @@ export type ShellNavItem = {
   match?: string;
   label: string;
   icon?: string;
+  /** The pages inside the section, listed indented under it while the person is in that section. */
+  children?: ShellNavChild[];
+};
+
+export type ShellNavChild = {
+  href: string;
+  label: string;
+  /** The section's list page that also owns the pages of its records (a patient's own pages). */
+  ownsRecords?: boolean;
 };
 
 /**

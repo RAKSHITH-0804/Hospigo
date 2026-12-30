@@ -3,11 +3,14 @@
 import { Alert } from '@/components/ui/alert';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SettingBlock } from '@/components/settings/setting-block';
+import { BlockDescription } from '@/components/settings/page-title';
+import { Panel } from '@/components/ui/panel';
 import { StaffCredentialsPanel } from '@/components/settings/staff-credentials-panel';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { SelectField } from '@/components/ui/field';
+import { FileField } from '@/components/ui/form-blocks';
 import { Pagination } from '@/components/ui/pagination';
 import { importScreenConfig, importValueColumns } from '@/config/imports';
 import { staffCopy } from '@/config/staff-copy';
@@ -395,41 +398,53 @@ export function ImportsScreen({
   const totalHistoryPages = history ? Math.max(Math.ceil(history.total / history.pageSize), 1) : 1;
 
   return (
-    <div className="section-stack">
-      {hideForm ? null : <p className="type-label text-muted-foreground">{copy.description}</p>}
+    <div className="sb-page">
       {hideForm ? null : (
-        <div className="section-stack">
-          <div className="cluster-end">
-            <SelectField
-              label={copy.typeLabel}
-              value={type}
-              onChange={(event) => setType(event.target.value as ImportType)}
-            >
-              {types.map((t) => (
-                <option key={t} value={t}>
-                  {copy.types[t]}
-                </option>
-              ))}
-            </SelectField>
-            <a
-              className="upload-sample-link type-label text-primary underline-offset-4 hover:underline"
-              href={calls.template(type)}
-            >
-              {copy.sample}
-            </a>
-          </div>
-          <p className="type-small text-muted-foreground">{copy.typeHints[type]}</p>
-          <div className="cluster-end">
-            <label className="field-label">
-              {copy.fileLabel}
-              <input
-                key={fileKey}
-                type="file"
-                className="field-input upload-file-input"
+        <Panel label={copy.title}>
+          <BlockDescription>{copy.description}</BlockDescription>
+          <div className="sb-form-grid">
+            <div className="sb-field">
+              <SelectField
+                label={copy.typeLabel}
+                value={type}
+                onChange={(event) => setType(event.target.value as ImportType)}
+              >
+                {types.map((t) => (
+                  <option key={t} value={t}>
+                    {copy.types[t]}
+                  </option>
+                ))}
+              </SelectField>
+              <a
+                className="upload-sample-link type-label text-primary underline-offset-4 hover:underline"
+                href={calls.template(type)}
+              >
+                {copy.sample}
+              </a>
+              <p className="type-small text-muted-foreground">{copy.typeHints[type]}</p>
+            </div>
+            <div className="sb-field">
+              <FileField
+                label={copy.fileLabel}
                 accept={importScreenConfig.accept}
-                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                file={file}
+                inputKey={fileKey}
+                onChange={setFile}
               />
-            </label>
+            </div>
+          </div>
+          <div className="sb-foot">
+            {openingStockHref ? (
+              <p className="type-small text-muted-foreground sb-foot-info">
+                {copy.openingStockPointer}{' '}
+                <a
+                  className="text-primary underline-offset-4 hover:underline"
+                  href={openingStockHref}
+                >
+                  {copy.openingStockLink}
+                </a>
+              </p>
+            ) : null}
             <Button
               type="button"
               className="upload-go"
@@ -439,18 +454,7 @@ export function ImportsScreen({
               {uploading ? copy.uploading : copy.upload}
             </Button>
           </div>
-          {openingStockHref ? (
-            <p className="type-small text-muted-foreground">
-              {copy.openingStockPointer}{' '}
-              <a
-                className="text-primary underline-offset-4 hover:underline"
-                href={openingStockHref}
-              >
-                {copy.openingStockLink}
-              </a>
-            </p>
-          ) : null}
-        </div>
+        </Panel>
       )}
       {flash ? (
         <p
@@ -464,7 +468,7 @@ export function ImportsScreen({
       {current && state ? (
         <section
           ref={batchRef}
-          className="import-batch section-stack"
+          className="sb-batch"
           aria-label={copy.batchTitle.replace('{name}', current.fileName)}
         >
           <div className="cluster-between">
@@ -571,6 +575,7 @@ export function ImportsScreen({
                         : copy.okTitle
                   }
                   columns={rowColumns}
+                  stacksBelow="medium"
                   rows={rows.items.map((r) => ({ ...r, id: String(r.rowNumber) }))}
                   stackOnPhone
                 />
@@ -595,8 +600,7 @@ export function ImportsScreen({
         <StaffCredentialsPanel base={base} batchId={current.id} />
       ) : null}
 
-      <section className="section-stack" aria-label={copy.historyTitle}>
-        <h3 className="type-label-strong">{copy.historyTitle}</h3>
+      <Panel title={copy.historyTitle} table>
         {!history || history.items.length === 0 ? (
           <p className="type-label text-muted-foreground">{copy.emptyHistory}</p>
         ) : (
@@ -605,6 +609,7 @@ export function ImportsScreen({
               ariaLabel={copy.historyTitle}
               columns={historyColumns}
               rows={history.items}
+              stacksBelow="snug"
               stackOnPhone
             />
             <Pagination
@@ -620,7 +625,7 @@ export function ImportsScreen({
             />
           </>
         )}
-      </section>
+      </Panel>
     </div>
   );
 }

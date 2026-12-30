@@ -4,8 +4,6 @@
  */
 .form-card,
 .form-card-scope {
-  --size-input-height: 2.5rem;
-  --size-button-height: 2.5rem;
   --font-size-input: 0.875rem;
 }
 
@@ -72,53 +70,72 @@
   min-height: var(--size-button-height, 2.75rem);
 }
 
-/* ---- a file chooser that looks like the other fields ---- */
-.file-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
+/* ---- a file chooser that looks like the other fields: one box, the button at the left, the name after it ---- */
 .file-field-row {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
   min-height: var(--size-input-height, 2.75rem);
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
 }
 
+.file-field-row:has(.file-field-input:focus-visible) {
+  box-shadow: 0 0 0 var(--ring-offset, 0.125rem) var(--ring);
+}
+
+.file-field-row:has(.file-field-input[aria-invalid='true']) {
+  border-color: var(--destructive);
+}
+
+/* the real input is not drawn; it lies over the box, so it lines up with the fields beside it */
 .file-field-input {
   position: absolute;
-  width: var(--border-width);
-  height: var(--border-width);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .file-field-button {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  min-height: var(--size-input-height, 2.75rem);
-  padding-inline: 1rem;
-  border: var(--border-width) solid var(--input-border);
-  border-radius: var(--radius-control);
-  background: var(--card);
+  padding-inline: 0.75rem;
+  border: 0;
+  border-inline-end: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  background: var(--surface-tint);
   color: var(--foreground);
   font-size: var(--font-size-input, 0.875rem);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.file-field-input:focus-visible + .file-field-button {
-  box-shadow: 0 0 0 var(--ring-offset, 0.125rem) var(--ring);
+.file-field-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .file-field-name {
+  flex: 1;
+  align-self: center;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-block: 0.25rem;
+  padding-inline-end: 0.75rem;
+}
+
+@media (width <= 48rem), (pointer: coarse) {
+  .file-field-row {
+    min-height: var(--size-touch);
+  }
 }
 
 /* ---- ItemGrid: row-like data entry, headings once, aligned columns ---- */
@@ -126,7 +143,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow-x: auto;
+  container: item-grid / inline-size;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-card);
   background: var(--card);
@@ -174,17 +191,13 @@
   justify-self: center;
 }
 
-@media (max-width: 40rem) {
-  .item-grid-head {
-    display: none;
-  }
+/* a narrow box (not only a narrow screen): every row is a block with its own headings, so nothing scrolls sideways */
+@utility item-row-stacked {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  min-width: 0;
+  gap: 0.5rem;
 
-  .item-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-
-  .item-cell[data-label]::before {
+  & .item-cell[data-label]::before {
     content: attr(data-label);
     display: block;
     margin-bottom: 0.125rem;
@@ -193,9 +206,28 @@
     color: var(--muted-foreground);
   }
 
-  .item-cell[data-align] {
+  & .item-cell[data-align] {
     text-align: start;
     justify-self: stretch;
+  }
+}
+
+@container item-grid (width < 48rem) {
+  .item-grid > .item-grid-head {
+    display: none;
+  }
+  .item-grid > .item-row {
+    @apply item-row-stacked;
+  }
+}
+
+/* many columns (receiving goods) need a wider box before they can sit side by side */
+@container item-grid (width < 68rem) {
+  .item-grid[data-wide] > .item-grid-head {
+    display: none;
+  }
+  .item-grid[data-wide] > .item-row {
+    @apply item-row-stacked;
   }
 }
 
@@ -210,8 +242,6 @@
 }
 
 .modal-body-form {
-  --size-input-height: 2.5rem;
-  --size-button-height: 2.5rem;
   --font-size-input: 0.875rem;
 }
 
@@ -273,13 +303,6 @@
   margin-bottom: 0;
 }
 
-.settings-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 /* ---- redesign: form cards and the item grid in the design's style ---- */
 .form-card {
   gap: 1.125rem;
@@ -294,10 +317,8 @@
   background: var(--table-header);
 }
 .item-grid-head .item-head-cell {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.725rem;
+  font-weight: 650;
 }
 
 /* ---- UI sweep: one form grid (label above, control, hint in its own slot) ---- */
@@ -480,6 +501,14 @@
 .chart-line-hits[data-dense='true'] .chart-bar-label {
   overflow: visible;
   text-overflow: clip;
+}
+
+/* on a phone a chart with many days has room for every fourth label only */
+@media (width < 40rem) {
+  .chart-bars[data-dense='true'] > :nth-child(4n + 3) .chart-bar-label,
+  .chart-line-hits[data-dense='true'] > :nth-child(4n + 3) .chart-bar-label {
+    visibility: hidden;
+  }
 }
 
 /* one branch of the onboarding form: code, name and the main-branch choice on one row when there is room */

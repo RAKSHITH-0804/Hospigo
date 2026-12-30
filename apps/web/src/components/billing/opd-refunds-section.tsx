@@ -16,18 +16,24 @@ export function OpdRefundsSection({
   loaded: { result, filter, all, canDecide },
   session,
   pageHref,
+  embedded,
 }: {
   loaded: LoadedOpdRefunds;
   session: SessionResult;
   pageHref: string;
+  /** One panel of the Billing refunds page (its header holds the "All my branches" button). */
+  embedded?: boolean;
 }) {
+  // inside the Billing page the panel names the region itself
+  const Box = embedded && result.status === 'ok' ? 'div' : 'section';
   return (
-    <section aria-label={copy.opdTitle} className="section-stack">
-      {session.canSwitchBranch === true ? (
+    <Box aria-label={Box === 'section' ? copy.opdTitle : undefined} className="section-stack">
+      {!embedded && session.canSwitchBranch === true ? (
         <AllBranchesToggle href={`${pageHref}?status=${filter}`} active={all} />
       ) : null}
       {result.status === 'ok' ? (
         <RefundRequestsList
+          embedded={embedded}
           title={copy.opdTitle}
           data={result.data}
           filter={filter}
@@ -43,6 +49,6 @@ export function OpdRefundsSection({
           <Alert tone="danger">{errorMessageFor(serverErrorCode(result))}</Alert>
         </div>
       )}
-    </section>
+    </Box>
   );
 }

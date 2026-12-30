@@ -28,11 +28,14 @@ export default async function BillingDuesPage() {
   return (
     <div className="section-stack content-container-inner">
       <PageHeader title={copy.title} />
-      <DuesScreen
-        initial={dues.status === 'ok' ? dues.data : null}
-        canSettle={permissions.includes(PHARMACY_PERMISSION.creditSettle)}
-        canExport={permissions.includes(PHARMACY_PERMISSION.salesRead)}
-      />
+      <div className="ui-panel ui-panel-table">
+        <DuesScreen
+          title={copy.title}
+          initial={dues.status === 'ok' ? dues.data : null}
+          canSettle={permissions.includes(PHARMACY_PERMISSION.creditSettle)}
+          canExport={permissions.includes(PHARMACY_PERMISSION.salesRead)}
+        />
+      </div>
     </div>
   );
 }

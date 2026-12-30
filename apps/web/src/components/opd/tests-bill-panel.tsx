@@ -7,7 +7,9 @@ import { DirectPrintButton } from '@/components/print/direct-print-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { whole } from '@/components/ui/facts';
 import { InputField } from '@/components/ui/field';
+import { FormActions } from '@/components/ui/form-blocks';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import { fill } from '@/lib/opd/clinical-format';
@@ -258,7 +260,8 @@ export function TestsBillPanel({
       <CardHeader>
         <CardTitle>{fill(copy.panelTitle, { name: visit.patient.name })}</CardTitle>
         <p className="type-small text-muted-foreground">
-          {visit.patient.uhid} · {visit.doctor?.name ?? staffCopy.investigations.scanOrder.walkIn}
+          {whole(visit.patient.uhid)} ·{' '}
+          {visit.doctor?.name ?? staffCopy.investigations.scanOrder.walkIn}
           {visit.token ? ` · ${visit.token}` : ''}
         </p>
       </CardHeader>
@@ -291,7 +294,7 @@ export function TestsBillPanel({
             ) : null}
           </Alert>
         ) : null}
-        <ul className="flex flex-col gap-[var(--space-2)]" aria-label={copy.testsHeading}>
+        <ul className="rad-bill-lines" aria-label={copy.testsHeading}>
           {visit.orders.map((order) => {
             const choice = choices[order.id] ?? DEFAULT_CHOICE;
             const unpriced = order.pricePaise === null;
@@ -373,16 +376,7 @@ export function TestsBillPanel({
           />
         ) : null}
         {error ? <Alert tone="danger">{error}</Alert> : null}
-        <div className="flex gap-[var(--space-2)]">
-          <Button
-            type="button"
-            className="touch-target"
-            disabled={submitting || payBlocked}
-            aria-busy={submitting}
-            onClick={() => void (declining ? decline() : submit())}
-          >
-            {submitting ? payCopy.saving : declining ? copy.markNotTaken : payLabel}
-          </Button>
+        <FormActions footer>
           <Button
             type="button"
             variant="outline"
@@ -392,7 +386,16 @@ export function TestsBillPanel({
           >
             {copy.close}
           </Button>
-        </div>
+          <Button
+            type="button"
+            className="touch-target"
+            disabled={submitting || payBlocked}
+            aria-busy={submitting}
+            onClick={() => void (declining ? decline() : submit())}
+          >
+            {submitting ? payCopy.saving : declining ? copy.markNotTaken : payLabel}
+          </Button>
+        </FormActions>
       </CardContent>
     </Card>
   );

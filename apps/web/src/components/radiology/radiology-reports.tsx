@@ -1,16 +1,20 @@
 'use client';
 
+import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { EmptyState } from '@/components/states/empty-state';
 import { ErrorState } from '@/components/states/error-state';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { FilterTabs } from '@/components/ui/filter-tabs';
+import { FormActions } from '@/components/ui/form-blocks';
 import { Modal } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
-import { SearchBox } from '@/components/ui/search-box';
+import { Panel } from '@/components/ui/panel';
+import { TwoLine } from '@/components/ui/two-line';
 import { staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
 import { formatDateAndTime } from '@/lib/format-datetime';
@@ -20,7 +24,10 @@ import { listStudies, shareReport } from '@/lib/radiology/client';
 import { radiologyErrorMessage } from '@/lib/radiology/errors';
 import { printReportCopy } from '@/lib/radiology/print-report';
 import type { StudiesResponse, StudyRow } from '@/lib/radiology/types';
+import { ListTools } from './list-tools';
 import { ReportLink, ReportTypedForm, ReportUploadForm, ReportVersionsList } from './report-forms';
+import { ScanStrip } from './scan-strip';
+import { useTabCounts } from './use-tab-counts';
 
 const copy = staffCopy.radiology.reports;
 const kinds = staffCopy.radiology.modalities;
@@ -44,6 +51,7 @@ type Dialog =
 export function RadiologyReports({
   initial,
   initialErrorCode,
+  otherTotal,
   canUpload,
   canVersion,
   canType,
@@ -52,6 +60,8 @@ export function RadiologyReports({
 }: {
   initial: StudiesResponse | null;
   initialErrorCode: string | null;
+  /** The number of scans on the tab that is not open first; the tabs show counts only with it. */
+  otherTotal?: number;
   /** radiology.report.upload: the first report file. */
   canUpload: boolean;
   /** radiology.report.version: a new file version. */
@@ -76,6 +86,7 @@ export function RadiologyReports({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const first = useRef(true);
+  const counts = useTabCounts(TABS, tab, tick, initial?.total, otherTotal, q ? null : data);
 
   useEffect(() => {
     if (first.current) {
@@ -139,12 +150,7 @@ export function RadiologyReports({
     {
       id: 'patient',
       header: copy.columns.patient,
-      cell: (s) => (
-        <div className="flex flex-col">
-          <span className="type-label-strong">{s.patient.name}</span>
-          <span className="type-small text-muted-foreground">{s.patient.uhid}</span>
-        </div>
-      ),
+      cell: (s) => <TwoLine primary={s.patient.name} secondary={s.patient.uhid} />,
     },
     {
       id: 'scan',
@@ -159,17 +165,18 @@ export function RadiologyReports({
       ),
     },
     {
+      id: 'status',
+      header: copy.columns.status,
+      hideOnPhone: true,
+      cell: (s) => (
+        <Badge variant="success">{staffCopy.radiology.studyStatus[s.status] ?? s.status}</Badge>
+      ),
+    },
+    {
       id: 'done',
       header: copy.columns.done,
       hideOnPhone: true,
       nowrap: true,
-      sortable: true,
-      sortDirection: sort,
-      sortAriaLabel: copy.sortDateLabel,
-      onSort: () => {
-        setSort((cur) => (cur === 'asc' ? 'desc' : 'asc'));
-        setPage(1);
-      },
       cell: (s) => formatDateAndTime(s.doneAt),
     },
     {
@@ -177,25 +184,26 @@ export function RadiologyReports({
       header: copy.columns.report,
       cell: (s) =>
         s.report ? (
-          <Badge variant="success">
+          <span className="type-label">
             {fill(copy.versionLine, {
               version: s.report.version,
               format: copy.formats[s.report.format] ?? s.report.format,
             })}
-          </Badge>
+          </span>
         ) : (
-          <span className="type-small text-muted-foreground">{copy.noReport}</span>
+          <span className="type-label text-muted-foreground">{copy.noReport}</span>
         ),
     },
     {
       id: 'actions',
       header: copy.columns.actions,
       cell: (s) => (
-        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+        <div className="rad-links">
           {s.status === 'DONE' && canUpload ? (
             <Button
               type="button"
-              className="touch-target"
+              variant="link"
+              size="sm"
               aria-label={fill(copy.uploadLabel, { name: s.patient.name })}
               onClick={() => setDialog({ mode: 'upload', row: s })}
             >
@@ -205,8 +213,8 @@ export function RadiologyReports({
           {s.status === 'DONE' && canType ? (
             <Button
               type="button"
-              variant={canUpload ? 'outline' : 'default'}
-              className="touch-target"
+              variant="link"
+              size="sm"
               aria-label={fill(copy.typeLabel, { name: s.patient.name })}
               onClick={() => setDialog({ mode: 'typed', row: s })}
             >
@@ -217,7 +225,7 @@ export function RadiologyReports({
           {s.report && canRead ? (
             <Button
               type="button"
-              variant="outline"
+              variant="link"
               size="sm"
               aria-label={fill(copy.printLabel, { name: s.patient.name })}
               onClick={() => void print(s)}
@@ -228,7 +236,7 @@ export function RadiologyReports({
           {s.report && canShare ? (
             <Button
               type="button"
-              variant="outline"
+              variant="link"
               size="sm"
               disabled={sending === s.id}
               aria-label={fill(copy.sendLabel, { name: s.patient.name })}
@@ -240,7 +248,7 @@ export function RadiologyReports({
           {s.report && (canRead || canUpload) ? (
             <Button
               type="button"
-              variant="outline"
+              variant="link"
               size="sm"
               aria-label={fill(copy.versionsLabel, { name: s.patient.name })}
               onClick={() => setDialog({ mode: 'versions', row: s })}
@@ -251,7 +259,7 @@ export function RadiologyReports({
           {s.report && canVersion ? (
             <Button
               type="button"
-              variant="outline"
+              variant="link"
               size="sm"
               aria-label={fill(copy.replaceLabel, { name: s.patient.name })}
               onClick={() => setDialog({ mode: 'replace', row: s })}
@@ -262,7 +270,7 @@ export function RadiologyReports({
           {s.report && canType ? (
             <Button
               type="button"
-              variant="outline"
+              variant="link"
               size="sm"
               aria-label={fill(copy.editTypedLabel, { name: s.patient.name })}
               onClick={() => setDialog({ mode: 'typed', row: s })}
@@ -277,31 +285,22 @@ export function RadiologyReports({
 
   return (
     <div className="section-stack content-container-inner">
-      <PageHeader title={copy.title} description={copy.description} />
-      <div className="cluster-end">
-        <FilterTabs
-          label={copy.tabsLabel}
-          items={[
-            { value: 'todo', label: copy.tabs.todo },
-            { value: 'done', label: copy.tabs.done },
-          ]}
-          value={tab}
-          onChange={(value) => {
-            setTab(value as Tab);
-            setPage(1);
-          }}
-        />
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
-        />
-      </div>
+      <PageHeader
+        title={copy.title}
+        description={copy.description}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
+            disabled={loading}
+            onClick={() => setTick((n) => n + 1)}
+          >
+            <RefreshCw aria-hidden="true" className="size-[var(--size-icon-menu)]" />
+            {loading ? copy.refreshing : copy.refresh}
+          </Button>
+        }
+      />
       {flash && !dialog ? (
         <p role="status" className="type-label text-foreground">
           {flash}
@@ -315,31 +314,61 @@ export function RadiologyReports({
           </Button>
         </Alert>
       ) : null}
-      {data.items.length === 0 ? (
-        <p className="type-label text-muted-foreground">
-          {q ? copy.empty : tab === 'todo' ? copy.emptyTodo : copy.empty}
-        </p>
-      ) : (
-        <div aria-busy={loading || undefined}>
-          <DataTable<StudyRow>
-            ariaLabel={copy.title}
-            columns={columns}
-            rows={data.items}
-            stackOnPhone
-          />
-        </div>
-      )}
-      <Pagination
-        page={data.page}
-        totalPages={totalPages}
-        total={data.total}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
+      <Panel table label={copy.title} className="rad-list">
+        <FilterTabs
+          label={copy.tabsLabel}
+          items={[
+            { value: 'todo', label: copy.tabs.todo, count: counts.todo },
+            { value: 'done', label: copy.tabs.done, count: counts.done },
+          ]}
+          value={tab}
+          onChange={(value) => {
+            setTab(value as Tab);
+            setPage(1);
+          }}
+        />
+        <ListTools
+          searchLabel={copy.searchLabel}
+          searchPlaceholder={copy.searchPlaceholder}
+          query={q}
+          onQuery={(value) => {
+            setQ(value);
+            setPage(1);
+          }}
+          sortLabel={copy.sortDateLabel}
+          newestLabel={copy.sortNewest}
+          oldestLabel={copy.sortOldest}
+          sort={sort}
+          onSort={(value) => {
+            setSort(value);
+            setPage(1);
+          }}
+        />
+        {data.items.length === 0 ? (
+          <EmptyState title={q ? copy.empty : tab === 'todo' ? copy.emptyTodo : copy.empty} />
+        ) : (
+          <div aria-busy={loading || undefined}>
+            <DataTable<StudyRow>
+              ariaLabel={copy.title}
+              columns={columns}
+              rows={data.items}
+              stackOnPhone
+            />
+          </div>
+        )}
+        <Pagination
+          className="rad-pager"
+          page={data.page}
+          totalPages={totalPages}
+          total={data.total}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
+        />
+      </Panel>
 
       {dialog ? (
         <ReportDialog
@@ -387,12 +416,13 @@ function ReportDialog({
       onClose={onClose}
       form={dialog.mode !== 'versions'}
     >
-      <div className="section-stack">
-        {dialog.mode !== 'versions' ? (
-          <p className="type-small text-muted-foreground">
-            {row.name} · {row.patient.uhid}
-          </p>
-        ) : null}
+      <div className="section-stack rad-dialog">
+        <ScanStrip
+          name={row.patient.name}
+          uhid={row.patient.uhid}
+          scan={row.name}
+          kind={row.modality ? (kinds[row.modality] ?? row.modality) : undefined}
+        />
         {dialog.mode === 'upload' || dialog.mode === 'replace' ? (
           <ReportUploadForm
             studyId={row.id}
@@ -414,6 +444,11 @@ function ReportDialog({
         {dialog.mode === 'versions' ? (
           <>
             <ReportVersionsList studyId={row.id} canRead={canRead} />
+            <FormActions footer>
+              <Button type="button" className="touch-target" onClick={onClose}>
+                {copy.close}
+              </Button>
+            </FormActions>
           </>
         ) : null}
       </div>

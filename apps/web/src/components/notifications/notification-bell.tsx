@@ -101,8 +101,8 @@ export function NotificationBell() {
       </button>
       {open ? (
         <div id={panelId} role="region" aria-label={copy.panelTitle} className="notification-panel">
-          <p className="type-label-strong">{copy.panelTitle}</p>
-          {total === 0 ? <p className="type-small text-muted-foreground">{copy.nothing}</p> : null}
+          <p className="shell-menu-head shell-menu-head-title">{copy.panelTitle}</p>
+          {total === 0 ? <p className="notification-nothing">{copy.nothing}</p> : null}
           <ul className="notification-list">
             {enabled.map((source) => {
               const Icon = ICONS[source.icon];
@@ -117,14 +117,14 @@ export function NotificationBell() {
                     data-empty={isEmpty ? '' : undefined}
                     onClick={() => setOpen(false)}
                   >
-                    <Icon aria-hidden className="notification-row-icon" />
-                    <span className="flex flex-col">
-                      <span className="type-label-strong">{words.title}</span>
-                      <span className="type-small text-muted-foreground">
-                        {fill(words.line, { count })}
-                      </span>
+                    <span className="notification-row-tile">
+                      <Icon aria-hidden className="notification-row-icon" />
                     </span>
-                    <span className="notification-row-count type-label-strong">{count}</span>
+                    <span className="notification-row-text">
+                      <span className="notification-row-title">{words.title}</span>
+                      <span className="notification-row-detail">{fill(words.line, { count })}</span>
+                    </span>
+                    <span className="notification-row-count">{count}</span>
                   </Link>
                 </li>
               );

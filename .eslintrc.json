@@ -20,6 +20,7 @@
     "apps/api/jest.config.js",
     "apps/api/jest.global-setup.cjs",
     ".next/",
+    "docs/ui-redesign/",
     "apps/web/next-env.d.ts"
   ],
   "overrides": [

@@ -2,10 +2,13 @@ import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { AfterCashPrints } from '@/components/opd/after-cash-prints';
 import { buttonVariants } from '@/components/ui/button';
+import { factLine, whole } from '@/components/ui/facts';
 import { PageHeader } from '@/components/ui/page-header';
+import { PersonHeader } from '@/components/ui/person-header';
 import { formatPaise } from '@/config/money';
 import { staffCopy } from '@/config/staff-copy';
 import type { VisitView } from '@/lib/opd/types';
+import { ageDisplay, EMPTY_VALUE, genderLabel } from '@/lib/patients/format';
 import { printPaths } from '@/lib/print/direct-print';
 import { cn } from '@/lib/utils';
 
@@ -46,13 +49,17 @@ export function VisitPaid({ visit }: { visit: VisitView }) {
       : []),
     [copy.doctor, visit.doctor?.name ?? ''],
   ];
+  const ageGender = [ageDisplay(visit.patient), genderLabel(visit.patient.gender)]
+    .filter((part) => part !== EMPTY_VALUE)
+    .join(' / ');
   const patientPath = `/app/patients/${encodeURIComponent(visit.patient.id)}`;
   return (
-    <div className="flex flex-col gap-[var(--space-3)]" data-testid="visit-paid">
-      <PageHeader
-        title={copy.title}
-        description={`${visit.patient.name} · ${visit.patient.uhid}`}
-        backHref={patientPath}
+    <div className="section-stack content-container-inner opd-visit" data-testid="visit-paid">
+      <PageHeader title={copy.title} icon="opd" />
+      <PersonHeader
+        id={visit.patient.id}
+        name={visit.patient.name}
+        line={factLine([visit.patient.uhid, ageGender].filter((part) => part !== '').map(whole))}
       />
       <div className="after-cash-banner" role="status">
         <span className="after-cash-banner-icon" aria-hidden="true">
@@ -107,9 +114,13 @@ export function VisitPaid({ visit }: { visit: VisitView }) {
         </section>
         <AfterCashPrints items={items} />
       </div>
-      <div className="after-cash-nav">
-        <Link href="/app/opd" className={cn(buttonVariants(), 'touch-target')}>
-          {copy.toQueue}
+      {/* the other ways on first, the usual next step at the right */}
+      <div className="after-cash-nav opd-form-foot">
+        <Link
+          href={patientPath}
+          className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
+        >
+          {copy.backToPatient}
         </Link>
         <Link
           href="/app/patients"
@@ -117,11 +128,8 @@ export function VisitPaid({ visit }: { visit: VisitView }) {
         >
           {copy.newVisit}
         </Link>
-        <Link
-          href={patientPath}
-          className={cn(buttonVariants({ variant: 'outline' }), 'touch-target')}
-        >
-          {copy.backToPatient}
+        <Link href="/app/opd" className={cn(buttonVariants(), 'touch-target')}>
+          {copy.toQueue}
         </Link>
       </div>
     </div>

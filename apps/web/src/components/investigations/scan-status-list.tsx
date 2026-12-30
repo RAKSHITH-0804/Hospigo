@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ReportReviewButton } from '@/components/opd/report-review';
 import { ReportLink } from '@/components/radiology/report-forms';
 import { ErrorState } from '@/components/states/error-state';
@@ -13,6 +13,9 @@ import { SelectField } from '@/components/ui/field';
 import { FilterTabs } from '@/components/ui/filter-tabs';
 import { PageHeader } from '@/components/ui/page-header';
 import { Pagination } from '@/components/ui/pagination';
+import { Panel } from '@/components/ui/panel';
+import { PersonCell } from '@/components/ui/person-cell';
+import { TokenChip } from '@/components/ui/token-chip';
 import { SearchBox } from '@/components/ui/search-box';
 import { staffScreenConfig } from '@/config/settings';
 import { staffCopy } from '@/config/staff-copy';
@@ -50,11 +53,14 @@ const STEP_VARIANT = {
  * for the report buttons).
  */
 export function ScanStatusList({
+  tabs,
   initial,
   initialErrorCode,
   canOpenReport,
   canRaiseReportReview = false,
 }: {
+  /** The sections of the page, drawn under its heading. */
+  tabs?: ReactNode;
   initial: ScanStatusResponse | null;
   initialErrorCode: string | null;
   canOpenReport: boolean;
@@ -116,7 +122,14 @@ export function ScanStatusList({
   }, [filter, q, doctorId, sort, page, tick]);
 
   if (!data) {
-    return <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />;
+    // the heading and the section tabs stay, so a failed load never traps the person on this section
+    return (
+      <div className="section-stack content-container-inner">
+        <PageHeader title={copy.title} description={copy.description} />
+        {tabs}
+        <ErrorState message={error ?? copy.loadError} onRetry={() => setTick((n) => n + 1)} />
+      </div>
+    );
   }
   const totalPages = Math.max(Math.ceil(data.total / data.pageSize), 1);
 
@@ -164,93 +177,68 @@ export function ScanStatusList({
         setSort((cur) => (cur === 'asc' ? 'desc' : 'asc'));
         setPage(1);
       },
-      cell: (r) => formatDateAndTime(r.billedAt),
-    },
-    // a scan that came without a consultation has no token: the column shows only when some row has one
-    ...(data.items.some((r) => r.token)
-      ? [
-          {
-            id: 'token',
-            header: copy.columns.token,
-            nowrap: true,
-            hideOnPhone: true,
-            cell: (r: ScanStatusRow) => r.token ?? '',
-          },
-        ]
-      : []),
-    {
-      id: 'patient',
-      header: copy.columns.patient,
+      // a scan that came without a consultation has no token
       cell: (r) => (
-        <div className="flex flex-col">
-          <span className="type-label-strong">{r.patient.name}</span>
-          <span className="type-small text-muted-foreground">{r.patient.uhid}</span>
+        <div className="flex flex-col items-start gap-[var(--space-1)]">
+          <span>{formatDateAndTime(r.billedAt)}</span>
+          {r.token ? <TokenChip>{r.token}</TokenChip> : null}
         </div>
       ),
     },
     {
-      id: 'doctor',
-      header: copy.columns.doctor,
-      hideOnPhone: true,
-      hideOnNarrow: true,
-      nowrap: true,
-      cell: (r) => r.doctorName ?? staffCopy.investigations.scanOrder.walkIn,
+      id: 'patient',
+      header: copy.columns.patient,
+      cell: (r) => <PersonCell id={r.patient.id} name={r.patient.name} detail={r.patient.uhid} />,
     },
     {
       id: 'scan',
-      header: copy.columns.scan,
+      header: copy.columns.scanDoctor,
       cell: (r) => (
-        <span className="inline-flex flex-wrap items-center gap-[var(--space-1)]">
-          {r.scan}
-          {r.emergency ? (
-            <Badge variant="danger">{staffCopy.investigations.scanOrder.emergency}</Badge>
-          ) : null}
-        </span>
+        <div className="flex flex-col items-start">
+          <span className="inline-flex flex-wrap items-center gap-[var(--space-1)]">
+            {r.scan}
+            {r.emergency ? (
+              <Badge variant="danger">{staffCopy.investigations.scanOrder.emergency}</Badge>
+            ) : null}
+          </span>
+          <span className="type-small text-muted-foreground">
+            {r.doctorName ?? staffCopy.investigations.scanOrder.walkIn}
+          </span>
+        </div>
       ),
     },
     {
       id: 'status',
-      header: copy.columns.status,
-      nowrap: true,
+      header: copy.columns.statusSent,
       cell: (r) => (
         <div className="flex flex-col items-start gap-[var(--space-1)]">
           <Badge variant={STEP_VARIANT[r.status as keyof typeof STEP_VARIANT] ?? 'neutral'}>
             {copy.steps[r.status] ?? r.status}
           </Badge>
-          {/* below a wide laptop screen the Times column is gone and its lines sit here */}
-          <div className="scan-status-times">{times(r)}</div>
+          {!r.delivery ? (
+            <span className="type-small text-muted-foreground">{copy.noReport}</span>
+          ) : r.delivery.sent ? (
+            <span className="scan-sent type-small">
+              {fill(copy.sent, { time: r.delivery.at ? formatDateAndTime(r.delivery.at) : '' })}
+            </span>
+          ) : (
+            <span className="scan-sent type-small">
+              {copy.notSent}
+              {r.delivery.reason ? (
+                <span className="text-muted-foreground">
+                  {': '}
+                  {copy.reasons[r.delivery.reason] ?? r.delivery.reason}
+                </span>
+              ) : null}
+            </span>
+          )}
         </div>
       ),
-    },
-    {
-      id: 'sent',
-      header: copy.columns.sent,
-      cell: (r) => {
-        if (!r.delivery) {
-          return <span className="type-small text-muted-foreground">{copy.noReport}</span>;
-        }
-        return r.delivery.sent ? (
-          <span className="scan-sent type-label">
-            {fill(copy.sent, { time: r.delivery.at ? formatDateAndTime(r.delivery.at) : '' })}
-          </span>
-        ) : (
-          <span className="scan-sent type-label">
-            {copy.notSent}
-            {r.delivery.reason ? (
-              <span className="type-small text-muted-foreground">
-                {': '}
-                {copy.reasons[r.delivery.reason] ?? r.delivery.reason}
-              </span>
-            ) : null}
-          </span>
-        );
-      },
     },
     {
       id: 'times',
       header: copy.columns.times,
       hideOnPhone: true,
-      hideOnNarrow: true,
       cell: times,
     },
     {
@@ -291,7 +279,49 @@ export function ScanStatusList({
   return (
     <div className="section-stack content-container-inner" aria-busy={loading}>
       <PageHeader title={copy.title} description={copy.description} />
-      <div className="cluster-end">
+      {tabs}
+      {flash ? (
+        <p role="status" className="type-label text-foreground">
+          {flash}
+        </p>
+      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <Panel
+        table
+        title={copy.title}
+        className="rad-list"
+        action={
+          <div className="rad-head-tools">
+            <div className="rad-inline-select">
+              <SelectField
+                label={copy.doctorLabel}
+                value={doctorId}
+                onChange={(event) => {
+                  setDoctorId(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">{copy.allDoctors}</option>
+                {doctors.current.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+            <SearchBox
+              label={copy.searchLabel}
+              placeholder={copy.searchPlaceholder}
+              value={q}
+              maxLength={60}
+              onChange={(event) => {
+                setQ(event.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+        }
+      >
         <FilterTabs
           label={copy.filtersLabel}
           items={(Object.keys(FILTERS) as Filter[]).map((value) => ({
@@ -304,62 +334,32 @@ export function ScanStatusList({
             setPage(1);
           }}
         />
-        <SelectField
-          label={copy.doctorLabel}
-          value={doctorId}
-          onChange={(event) => {
-            setDoctorId(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">{copy.allDoctors}</option>
-          {doctors.current.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </SelectField>
-        <SearchBox
-          label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
-          value={q}
-          maxLength={60}
-          onChange={(event) => {
-            setQ(event.target.value);
-            setPage(1);
-          }}
+        {data.items.length === 0 ? (
+          <EmptyState title={q || filter !== 'all' || doctorId ? copy.empty : copy.emptyAll} />
+        ) : (
+          <div className="scan-status-table">
+            <DataTable
+              columns={columns}
+              rows={data.items}
+              ariaLabel={copy.title}
+              stackOnPhone
+              stacksBelow="wide"
+            />
+          </div>
+        )}
+        <Pagination
+          className="rad-pager"
+          page={data.page}
+          totalPages={totalPages}
+          total={data.total}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
+          onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
         />
-      </div>
-      {flash ? (
-        <p role="status" className="type-label text-foreground">
-          {flash}
-        </p>
-      ) : null}
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {data.items.length === 0 ? (
-        <EmptyState title={q || filter !== 'all' || doctorId ? copy.empty : copy.emptyAll} />
-      ) : (
-        <div className="scan-status-table">
-          <DataTable
-            columns={columns}
-            rows={data.items}
-            ariaLabel={copy.title}
-            stackOnPhone
-            stacksBelow="wide"
-          />
-        </div>
-      )}
-      <Pagination
-        page={data.page}
-        totalPages={totalPages}
-        total={data.total}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(p - 1, 1))}
-        onNext={() => setPage((p) => Math.min(p + 1, totalPages))}
-      />
+      </Panel>
     </div>
   );
 }

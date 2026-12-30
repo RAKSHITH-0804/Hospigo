@@ -1,3 +1,4 @@
+import { CardHeading } from '@/components/settings/page-title';
 import { ConsultationViewButton } from '@/components/opd/consultation-view';
 import { VisitScansSection } from '@/components/radiology/visit-scans-section';
 import { staffCopy } from '@/config/staff-copy';
@@ -32,12 +33,12 @@ export async function ReportReviewContext({
     visits.status === 'ok' ? visits.data.items.find((v) => v.id === previousVisitId) : undefined;
   return (
     <section
-      className="flex flex-col gap-[var(--space-2)]"
+      className="ui-panel consult-panel consult-review"
       aria-label={copy.heading}
       data-testid="report-review-context"
     >
       <div className="flex flex-col">
-        <h2 className="section-heading">{copy.heading}</h2>
+        <CardHeading className="ui-panel-title">{copy.heading}</CardHeading>
         <p className="type-small text-muted-foreground">{copy.description}</p>
       </div>
       {canSeeConsultation && earlier ? (

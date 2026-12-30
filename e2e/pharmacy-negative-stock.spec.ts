@@ -34,10 +34,12 @@ test.afterAll(async () => {
   await admin.close();
 });
 
-async function addLoose(page: Page, name: string, quantity: string) {
+async function addLoose(page: Page, medicine: { name: string; code: string }, quantity: string) {
+  // by code: earlier runs leave medicines of the same name, some with stock
+  const { name, code } = medicine;
   await page.goto('/app/pharmacy/counter', { waitUntil: 'networkidle' });
-  await page.getByTestId('pb-search').fill(name.slice(0, 12));
-  await page.getByTestId('pb-result').filter({ hasText: name }).first().click();
+  await page.getByTestId('pb-search').fill(code);
+  await page.getByTestId('pb-result').filter({ hasText: code }).first().click();
   const line = page.getByTestId('pb-line').filter({ hasText: name });
   await expect(line).toBeVisible();
   await line.getByRole('combobox').selectOption('LOOSE');
@@ -48,7 +50,7 @@ async function addLoose(page: Page, name: string, quantity: string) {
 test('20 are entered and the patient needs 30: an amber notice, and the bill is made', async () => {
   const page = admin.page;
   const med = meds[DOLO]!;
-  await addLoose(page, med.name, '30');
+  await addLoose(page, med, '30');
   const notice = page.getByTestId('pb-not-entered');
   await expect(notice).toContainText('Only 20 tablets are entered in stock');
   await expect(notice).toContainText('The other 10 tablets go out as stock not yet entered.');
@@ -97,7 +99,7 @@ test('a Schedule H1 medicine cannot be sold beyond the stock entered: a clear re
   const page = admin.page;
   const med = meds[ALP]!;
   // 10 are entered; 11 are asked
-  await addLoose(page, med.name, '11');
+  await addLoose(page, med, '11');
   await expect(page.getByTestId('pb-line-problem')).toContainText(
     'Schedule H1 and X medicines are sold only from stock that is entered',
   );

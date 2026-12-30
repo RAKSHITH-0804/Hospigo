@@ -1,0 +1,20 @@
+screen_id,status,evidence
+SHELL-001,verified,superadmin light/dark-1366-_app.png; b-reception light-768-_app.png (collapsed rail)
+SHELL-002,verified,m/drawer.png
+SHELL-003,verified,before/light-1366-_app_activity.png (back button and breadcrumbs); review: radiologist home now ends the crumbs with Dashboard (review/rl2/light-390-_app.png)
+SHELL-004,implemented,trigger seen in dashboard shots; menu not opened; unchanged
+SHELL-005,verified,doctor/light-1024-_app.png (read-only branch chip)
+SHELL-006,verified,m/menu-bell.png
+SHELL-007,implemented,not triggered; unchanged shared design
+SHELL-008,verified,m/menu-account.png
+SHELL-009,verified,m/light-1366-_app_pharmacy.png
+SHELL-010,verified,m/light-1366-_app_radiology.png
+SHELL-011,verified,m/light-1366-_app_settings.png
+SHELL-012,verified,superadmin/b-superadmin/b-reception/doctor shots at 320-1920 light and dark
+SHELL-013,verified,c/dark-1366-_app_branch_ALL.png
+SHELL-014,verified,before/light-1366-_app_activity.png; c/dark-390 and light-320/390/768 activity shots
+SHELL-022,verified,load/light-1366-_app.png (dashboard skeleton); route loading.tsx unchanged and not captured
+SHELL-023,verified,c/dark-1366-_app_notice_module_unavailable.png; a/light-*-_app_notice_no_permission.png; shell.spec.tsx
+NEW-dashboard-1,verified,before/light-1366-_nope_x.png; c/dark-390-_nope_x.png (not-found page; unchanged)
+NEW-dashboard-2,not-applicable,app/app/landing: redirect only and shows nothing
+NEW-dashboard-3,verified,fail/light-1366-_app.png (dashboard numbers could not load)

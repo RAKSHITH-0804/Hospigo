@@ -24,6 +24,8 @@ import { bpOfPercentText, inputOfPaise, paiseOfInput } from '@/lib/pharmacy/bill
 import type { Paged } from '@/lib/pharmacy/billing-types';
 import { listMedicines } from '@/lib/pharmacy/client';
 import type { OfferRow, OfferView } from '@/lib/pharmacy/offers-types';
+import { NewIcon, PageActions } from '@/components/pharmacy/page-actions';
+import { Panel } from '@/components/ui/panel';
 
 const copy = staffCopy.pharmacy.billing.offers;
 const paging = staffCopy.pagination;
@@ -87,7 +89,7 @@ export function OffersScreen({ initial }: { initial: Paged<OfferRow> | null }) {
       id: 'status',
       header: copy.columns.status,
       cell: (r) => (
-        <Badge variant={r.active ? 'navy' : 'neutral'}>{r.active ? copy.on : copy.off}</Badge>
+        <Badge variant={r.active ? 'success' : 'neutral'}>{r.active ? copy.on : copy.off}</Badge>
       ),
     },
     {
@@ -108,59 +110,56 @@ export function OffersScreen({ initial }: { initial: Paged<OfferRow> | null }) {
   ];
 
   return (
-    <section className="section-stack" aria-labelledby="pb-offers-title" data-testid="pb-offers">
-      <div className="flex flex-wrap items-start justify-between gap-[var(--sp-3)]">
-        <div>
-          <h2 id="pb-offers-title" className="type-section-title visually-hidden">
-            {copy.title}
-          </h2>
-          <p className="type-small text-muted-foreground">{copy.hint}</p>
-        </div>
+    <Panel title={copy.title} hint={copy.hint} table testId="pb-offers">
+      <PageActions>
         <Button type="button" onClick={() => setEditing('new')} data-testid="pb-offer-add">
+          <NewIcon />
           {copy.add}
         </Button>
-      </div>
-      <FilterTabs
-        label={copy.filterLabel}
-        value={active}
-        onChange={(v) => {
-          setActive(v);
-          setPage(1);
-        }}
-        items={[
-          { value: '', label: copy.filterAll },
-          { value: 'yes', label: copy.filterOn },
-          { value: 'no', label: copy.filterOff },
-        ]}
-      />
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {data && data.items.length === 0 ? (
-        <p className="type-small text-muted-foreground">{copy.empty}</p>
-      ) : data ? (
-        <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
-      ) : null}
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        total={data?.total ?? 0}
-        previousLabel={paging.previous}
-        nextLabel={paging.next}
-        pageOfLabel={paging.pageOf}
-        totalLabel={paging.total}
-        onPrevious={() => setPage((p) => Math.max(1, p - 1))}
-        onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
-      />
-      {editing ? (
-        <OfferForm
-          id={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            void load();
+      </PageActions>
+      <div className="ph-panel-body">
+        <FilterTabs
+          label={copy.filterLabel}
+          value={active}
+          onChange={(v) => {
+            setActive(v);
+            setPage(1);
           }}
+          items={[
+            { value: '', label: copy.filterAll },
+            { value: 'yes', label: copy.filterOn },
+            { value: 'no', label: copy.filterOff },
+          ]}
         />
-      ) : null}
-    </section>
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {data && data.items.length === 0 ? (
+          <p className="type-small text-muted-foreground">{copy.empty}</p>
+        ) : data ? (
+          <DataTable columns={columns} rows={data.items} ariaLabel={copy.title} stackOnPhone />
+        ) : null}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={data?.total ?? 0}
+          previousLabel={paging.previous}
+          nextLabel={paging.next}
+          pageOfLabel={paging.pageOf}
+          totalLabel={paging.total}
+          onPrevious={() => setPage((p) => Math.max(1, p - 1))}
+          onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+        />
+        {editing ? (
+          <OfferForm
+            id={editing === 'new' ? null : editing}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              void load();
+            }}
+          />
+        ) : null}
+      </div>
+    </Panel>
   );
 }
 
@@ -323,6 +322,7 @@ function OfferForm({
   const bad = (key: string) => (field === key ? (error ?? undefined) : undefined);
   return (
     <Modal
+      wide
       title={id ? f.editTitle.replace('{name}', view?.name ?? '') : f.addTitle}
       onClose={onClose}
       form
@@ -340,15 +340,15 @@ function OfferForm({
                 .replace('{amount}', formatPaise(view.discountGivenPaise))}
             </Alert>
           ) : null}
-          <InputField
-            label={f.name}
-            value={name}
-            maxLength={80}
-            required
-            onChange={(e) => setName(e.target.value)}
-            error={bad('name')}
-          />
           <div className="pb-fields">
+            <InputField
+              label={f.name}
+              value={name}
+              maxLength={80}
+              required
+              onChange={(e) => setName(e.target.value)}
+              error={bad('name')}
+            />
             <SelectField
               label={f.kind}
               value={kind}
@@ -399,16 +399,27 @@ function OfferForm({
               data-testid="pb-offer-to"
             />
           </div>
-          <SelectField
-            label={f.appliesTo}
-            value={appliesTo}
-            disabled={locked}
-            onChange={(e) => setAppliesTo(e.target.value as 'ALL' | 'ITEMS' | 'CATEGORIES')}
-          >
-            <option value="ALL">{f.appliesAll}</option>
-            <option value="ITEMS">{f.appliesItems}</option>
-            <option value="CATEGORIES">{f.appliesForms}</option>
-          </SelectField>
+          <div className="pb-fields">
+            <SelectField
+              label={f.appliesTo}
+              value={appliesTo}
+              disabled={locked}
+              onChange={(e) => setAppliesTo(e.target.value as 'ALL' | 'ITEMS' | 'CATEGORIES')}
+            >
+              <option value="ALL">{f.appliesAll}</option>
+              <option value="ITEMS">{f.appliesItems}</option>
+              <option value="CATEGORIES">{f.appliesForms}</option>
+            </SelectField>
+            <SelectField
+              label={f.mode}
+              value={mode}
+              disabled={locked}
+              onChange={(e) => setMode(e.target.value as 'AUTO' | 'COUPON')}
+            >
+              <option value="AUTO">{f.modeAuto}</option>
+              <option value="COUPON">{f.modeCoupon}</option>
+            </SelectField>
+          </div>
           {appliesTo === 'ITEMS' && !locked ? (
             <div className="pb-find">
               <SearchBox
@@ -472,15 +483,6 @@ function OfferForm({
               error={bad('categories')}
             />
           ) : null}
-          <SelectField
-            label={f.mode}
-            value={mode}
-            disabled={locked}
-            onChange={(e) => setMode(e.target.value as 'AUTO' | 'COUPON')}
-          >
-            <option value="AUTO">{f.modeAuto}</option>
-            <option value="COUPON">{f.modeCoupon}</option>
-          </SelectField>
           {mode === 'COUPON' ? (
             <InputField
               label={f.couponCode}
@@ -545,7 +547,7 @@ function OfferForm({
           ].includes(field) ? (
             <Alert tone="danger">{error}</Alert>
           ) : null}
-          <div className="flex flex-wrap justify-end gap-[var(--sp-3)]">
+          <div className="ph-dialog-foot">
             <Button type="button" variant="outline" onClick={onClose}>
               {f.cancel}
             </Button>

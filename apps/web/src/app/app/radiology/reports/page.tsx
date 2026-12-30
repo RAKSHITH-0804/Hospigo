@@ -18,11 +18,16 @@ export default async function RadiologyReportsPage() {
   if (!held.has(P.reportUpload) && !(held.has(P.worklistRead) && held.has(P.reportRead))) {
     redirect(`${sessionConfig.homeHospital}?notice=no-permission`);
   }
-  const result = await fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=DONE`);
+  const [result, other] = await Promise.all([
+    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=DONE`),
+    // only its total is used: the count on the Reported tab
+    fetchStaffOnServer<StudiesResponse>(`${API_RADIOLOGY_STUDIES}?status=REPORTED&pageSize=1`),
+  ]);
   return (
     <RadiologyReports
       initial={result.status === 'ok' ? result.data : null}
       initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
+      otherTotal={other.status === 'ok' ? other.data.total : undefined}
       canUpload={held.has(P.reportUpload)}
       canVersion={held.has(P.reportVersion)}
       canType={held.has(P.reportReplace)}

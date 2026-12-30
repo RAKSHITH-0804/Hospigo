@@ -116,12 +116,12 @@ test('Dues: the customer owes 100, a payment of 40 cash and 60 UPI is split olde
   await settle.getByTestId('pb-settle-UPI').fill('60');
   await expect(settle.getByTestId('pb-settle-total')).toContainText('100.00');
   await expect(settle.getByTestId('pb-settle-preview')).toBeVisible();
-  await settle.getByTestId('pb-settle-confirm').click();
+  await page.getByTestId('pb-settle-confirm').click();
   await expect(page.getByTestId('pb-settle-error')).toContainText(
     copy.pharmacy.billing.errors.reasons.REFERENCE_REQUIRED as string,
   );
   await settle.getByTestId('pb-settle-ref-UPI').fill('UPI9035518');
-  await settle.getByTestId('pb-settle-confirm').click();
+  await page.getByTestId('pb-settle-confirm').click();
   const link = page.getByTestId('pb-receipt-link');
   await expect(link).toBeVisible();
   const href = (await link.getAttribute('href'))!;

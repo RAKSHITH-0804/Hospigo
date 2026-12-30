@@ -107,7 +107,7 @@ export function CounterRegisterDialog({
           );
         })}
         {tried && !complete ? <Alert tone="danger">{copy.needed}</Alert> : null}
-        <div className="flex flex-wrap justify-end gap-[var(--sp-3)]">
+        <div className="ph-dialog-foot">
           <Button type="button" variant="outline" onClick={onCancel}>
             {copy.cancel}
           </Button>

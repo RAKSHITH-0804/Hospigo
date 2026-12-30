@@ -14,11 +14,11 @@ import { printPaths } from '@/lib/print/direct-print';
 const copy = staffCopy.billingArea.bills;
 
 const when = (createdAt: string) => (
-  <span className="type-label">{formatDateAndTime(createdAt)}</span>
+  <span className="type-label billing-nowrap">{formatDateAndTime(createdAt)}</span>
 );
 
 const patient = (p: { name: string; uhid: string }) => (
-  <div className="flex flex-col">
+  <div className="billing-nowrap flex flex-col">
     <span className="type-label-strong">{p.name}</span>
     <span className="type-small text-muted-foreground">{p.uhid}</span>
   </div>

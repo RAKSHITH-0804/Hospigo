@@ -148,7 +148,7 @@ describe('starting', () => {
     expect(screen.queryByRole('button', { name: copy.start })).toBeNull();
   });
 
-  it('the notes card: header with the Type | Pen toggle, the four blocks in ONE row, the prescription below', async () => {
+  it('the notes: Type | Pen toggle, Symptoms and Diagnosis in the notes panel, Advice and follow-up in their own, the prescription after the notes', async () => {
     api({ [`POST ${url('/start')}`]: () => json({ replayed: false, visit: started() }) });
     renderScreen({ initial: makeConsult() });
     await click(copy.start);
@@ -159,12 +159,10 @@ describe('starting', () => {
     expect(buttons[1]!.textContent).toBe(copy.inputPen);
     // Pen is on now: not disabled
     expect(buttons[1]!.getAttribute('aria-disabled')).toBeNull();
-    const row = document.querySelector('.notes-row')!;
-    expect([...row.children].map((c) => c.getAttribute('data-testid'))).toEqual([
-      'note-complaints',
-      'note-diagnosis',
-      'note-advice',
-      'note-followUp',
+    const rows = [...document.querySelectorAll('.notes-row')];
+    expect(rows.map((row) => [...row.children].map((c) => c.getAttribute('data-testid')))).toEqual([
+      ['note-complaints', 'note-diagnosis'],
+      ['note-advice', 'note-followUp'],
     ]);
     // the Symptoms label appears once (no duplicate label above the box)
     expect(screen.getAllByText(copy.complaints)).toHaveLength(1);
@@ -625,7 +623,8 @@ describe('vitals and the rest of the page', () => {
     const { unmount } = renderScreen({
       vitals: [makeReading({ value: 130, outOfRange: true })],
     });
-    expect(screen.getByText('130 bpm')).toBeTruthy();
+    // the tile shows the value large and its unit under it
+    expect(document.querySelector('.consult-vitals-value')!.textContent).toBe('130 bpm');
     expect(screen.getByText(staffCopy.opd.clinical.vitals.outOfRange)).toBeTruthy();
     expect(screen.getByRole('link', { name: copy.vitalsEdit }).getAttribute('href')).toBe(
       '/app/opd/visits/visit-1/vitals',
@@ -639,7 +638,8 @@ describe('vitals and the rest of the page', () => {
   it('shows the patient header, the previous visits section and a way back', () => {
     renderScreen();
     expect(screen.getByText('Ravi Kumar')).toBeTruthy();
-    expect(screen.getByText('T7')).toBeTruthy();
+    // the header card and the visit details both show the token
+    expect(screen.getAllByText('T7')).toHaveLength(2);
     expect(screen.getByText('previous-section')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: copy.backToQueue }).length).toBeGreaterThan(0);
   });
@@ -681,5 +681,40 @@ describe('the registration number reminder', () => {
     set.unmount();
     renderScreen({ initial: withDetails(null), canWrite: false });
     expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
+describe('the pinned save bar', () => {
+  const box = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
+
+  function place(fieldTop: number) {
+    const { container } = renderScreen();
+    const bar = container.querySelector('.consult-area-actions') as HTMLElement;
+    bar.getBoundingClientRect = () => box(700, 140);
+    const field = screen.getByLabelText('Symptoms') as HTMLElement;
+    field.getBoundingClientRect = () => box(fieldTop, 80);
+    field.scrollIntoView = jest.fn();
+    return field;
+  }
+
+  it('brings a box that takes focus under the bar wholly above it', () => {
+    const field = place(660);
+    fireEvent.focus(field);
+    expect(field.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
+  it('leaves the page still for a box that is clear of the bar', () => {
+    const field = place(400);
+    fireEvent.focus(field);
+    expect(field.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('waits for a press to end before moving the page', () => {
+    const field = place(660);
+    fireEvent.pointerDown(field);
+    fireEvent.focus(field);
+    expect(field.scrollIntoView).not.toHaveBeenCalled();
+    fireEvent.pointerUp(field);
+    expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 });

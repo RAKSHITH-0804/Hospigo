@@ -84,10 +84,12 @@ test('the reception has Investigations (tests to bill and receipts) and no Radio
   );
   await entry.click();
   await expect(page).toHaveURL(/\/app\/investigations$/);
-  await expect(
-    page.getByRole('link', { name: copy.investigations.tabs.receipts, exact: true }),
-  ).toBeVisible();
-  await page.getByRole('link', { name: copy.investigations.tabs.receipts, exact: true }).click();
+  // the page's own tab (the sidebar lists the same pages under Investigations)
+  const receipts = page
+    .getByRole('main')
+    .getByRole('link', { name: copy.investigations.tabs.receipts, exact: true });
+  await expect(receipts).toBeVisible();
+  await receipts.click();
   await expect(page).toHaveURL(/tab=receipts/);
   // the old Tests to bill address still works
   await page.goto('/app/opd/tests');

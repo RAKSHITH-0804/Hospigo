@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { PatientRecord } from '@/components/patients/patient-record';
 import { staffCopy } from '@/config/staff-copy';
 import { safePaperSize, slipPageRule } from '@/lib/patients/format';
+import type { PatientOverviewState } from '@/lib/opd/types';
 import type { FormConfigField, PatientDetail } from '@/lib/patients/types';
 
 jest.mock('next/link', () => {
@@ -119,39 +120,83 @@ describe('PatientRecord', () => {
         canWrite
       />,
     );
-    expect(screen.getByText('+91 70000 00039')).toBeTruthy();
+    // on the person card and in the Contact card
+    expect(screen.getAllByText('+91 70000 00039')).toHaveLength(2);
   });
 
-  it('shows the header like the design: avatar with initials, name, and UHID, gender, age and phone in one line', () => {
+  it('shows the person card like the design: avatar with initials, name, "UHID · age / gender", phone below', () => {
     render(<PatientRecord patient={detail} formFields={formFields} canWrite />);
     expect(screen.getByRole('img', { name: /Mock Alpha/ }).textContent).toBe('MA');
     expect(screen.getByRole('heading', { name: 'Mock Alpha' })).toBeTruthy();
-    expect(screen.getByText('NREG0001 · Female · 36 y · +91 98765 43210')).toBeTruthy();
+    const card = screen.getByTestId('patient-header');
+    const [line, phone] = Array.from(card.querySelectorAll('.ui-person-header-line'));
+    expect(line!.textContent).toBe('NREG0001 · 36 y / Female');
+    expect(phone!.textContent).toBe('+91 98765 43210');
   });
 
-  it('the overview cards sit in a grid: 3 columns wide, 2 medium, 1 narrow; the visits table spans two', () => {
+  it('the person card shows the last visit facts only when there is a visit to show', () => {
+    const { unmount } = render(<PatientRecord patient={detail} canWrite={false} />);
+    expect(screen.queryByText(copy.record.tokenNo)).toBeNull();
+    unmount();
+    const visit = {
+      id: 'v1',
+      createdAt: '2026-12-27T04:00:00.000Z',
+      visitDate: '2026-12-27',
+      status: 'WAITING',
+      token: { label: 'T9' },
+      doctor: { name: 'Sunita Deshpande', department: 'General' },
+    };
+    render(
+      <PatientRecord
+        patient={detail}
+        canWrite={false}
+        overview={
+          {
+            status: 'ok',
+            data: { visits: { items: [visit], total: 1 }, samePhone: [] },
+          } as unknown as PatientOverviewState
+        }
+      />,
+    );
+    const card = screen.getByTestId('patient-header');
+    expect(card.querySelector('dl')!.textContent).toContain('Sunita Deshpande');
+    expect(card.querySelector('dl')!.textContent).toContain(copy.record.tokenNo);
+    expect(card.querySelector('dl')!.textContent).toContain(copy.record.department);
+  });
+
+  it('"View profile" shows on the other tabs and goes back to the Overview', () => {
+    render(<PatientRecord patient={detail} canWrite={false} />);
+    expect(screen.queryByRole('button', { name: copy.record.viewProfile })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: copy.record.tabBills }));
+    fireEvent.click(screen.getByRole('button', { name: copy.record.viewProfile }));
+    expect(
+      screen.getByRole('tab', { name: copy.record.tabOverview }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByText(copy.record.sectionDemographics)).toBeTruthy();
+  });
+
+  it('the overview cards sit beside the actions: 2 columns while there is room, else 1; wide cards span both', () => {
     render(<PatientRecord patient={detail} formFields={formFields} canWrite />);
     expect(screen.getByTestId('patient-overview').className).toBe('overview-grid');
-    const css = fs.readFileSync(path.join(__dirname, '../../app/kit.css'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, '../../app/area-patients.css'), 'utf8');
     expect(css).toMatch(
-      /@media \(width >= 64rem\) \{\s*\.overview-grid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/,
+      /@container overview \(width >= 34rem\) \{\s*\.overview-grid \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/,
     );
     expect(css).toMatch(/\.overview-card-wide \{\s*grid-column: span 2/);
-    expect(css).toMatch(
-      /\.overview-facts \{[^}]*repeat\(auto-fit, minmax\(min\(100%, 9\.5rem\), 1fr\)\)/,
-    );
+    // one fact a line: label at the left, value at the right
+    expect(css).toMatch(/\.overview-fact \{[^}]*justify-content: space-between/);
   });
 
   it('links to edit (write only); one Print menu replaces the slip and card buttons', () => {
     const { unmount } = render(<PatientRecord patient={detail} formFields={formFields} canWrite />);
-    expect(screen.getByRole('link', { name: copy.record.editAction }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: copy.record.editPatient }).getAttribute('href')).toBe(
       '/app/patients/p1/edit',
     );
     expect(screen.getByRole('button', { name: copy.printMenu.trigger })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /slip|card/i })).toBeNull();
     unmount();
     render(<PatientRecord patient={detail} formFields={formFields} canWrite={false} />);
-    expect(screen.queryByRole('link', { name: copy.record.editAction })).toBeNull();
+    expect(screen.queryByRole('link', { name: copy.record.editPatient })).toBeNull();
   });
 
   it('the Report review button is in the header only with the permission', () => {

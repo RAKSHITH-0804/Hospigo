@@ -125,8 +125,8 @@ describe('DoctorsList', () => {
 
   it('marks only the doctor whose details are missing', () => {
     renderList();
-    const missing = screen.getAllByText('Login Meena')[0]!.closest('li') as HTMLElement;
-    const filled = screen.getByText('Login Anil').closest('li') as HTMLElement;
+    const missing = screen.getAllByText('Login Meena')[0]!.closest('tr') as HTMLElement;
+    const filled = screen.getByText('Login Anil').closest('tr') as HTMLElement;
     expect(missing.textContent).toContain(copy.missingTag);
     expect(filled.textContent).not.toContain(copy.missingTag);
   });
@@ -183,7 +183,7 @@ describe('DoctorsList', () => {
       registrationNo: 'R/9',
       department: 'Medicine',
     });
-    const row = screen.getAllByText('Login Meena')[0]!.closest('li') as HTMLElement;
+    const row = screen.getAllByText('Login Meena')[0]!.closest('tr') as HTMLElement;
     expect(row.textContent).toContain('Dr. M. Rao');
     expect(row.textContent).toContain('Medicine');
     expect(row.textContent).not.toContain(copy.missingTag);

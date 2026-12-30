@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import { factLine, whole } from '@/components/ui/facts';
+import { PersonHeader } from '@/components/ui/person-header';
 import { staffCopy } from '@/config/staff-copy';
 import type { ClinicalVisit, ClinicalVisitStatus } from '@/lib/opd/clinical-types';
 import { fill } from '@/lib/opd/clinical-format';
@@ -21,32 +23,42 @@ export function ageText(ageYears: number | null): string {
 }
 
 /** Patient, token, doctor and status of one visit (shared by the vitals and consultation screens). */
-export function VisitHeader({ visit }: { visit: ClinicalVisit }) {
+export function VisitHeader({ visit, actions }: { visit: ClinicalVisit; actions?: ReactNode }) {
   const p = visit.patient;
   return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center justify-between gap-[var(--space-4)]">
-        <div className="min-w-0">
-          <p className="type-heading font-medium">{p.name}</p>
-          <p className="type-label text-muted-foreground">
-            {copy.patient.uhid} {p.uhid} · {genderLabel(p.gender)} · {ageText(p.ageYears)}
-          </p>
-          <p className="type-label text-muted-foreground">
-            {copy.patient.doctor}: {visit.doctor.name} · {copy.patient.visitDate}:{' '}
-            {formatDateOnly(visit.visitDate)}
-          </p>
-        </div>
-        <div className="flex items-center gap-[var(--space-3)]">
-          {visit.token ? (
-            <span className="type-stat font-medium" aria-label={copy.patient.token}>
-              {tokenText(visit.token.label, visit.status)}
-            </span>
-          ) : null}
-          <Badge variant={CLINICAL_STATUS_VARIANT[visit.status]}>
-            {copy.visitStatus[visit.status]}
-          </Badge>
-        </div>
-      </CardContent>
-    </Card>
+    <PersonHeader
+      id={p.id}
+      name={p.name}
+      line={factLine([
+        whole(`${copy.patient.uhid} ${p.uhid}`),
+        genderLabel(p.gender),
+        whole(ageText(p.ageYears)),
+      ])}
+      facts={[
+        ...(visit.token
+          ? [
+              {
+                label: copy.patient.token,
+                value: (
+                  <span className="ui-token tone-blue" aria-label={copy.patient.token}>
+                    {tokenText(visit.token.label, visit.status)}
+                  </span>
+                ),
+              },
+            ]
+          : []),
+        { label: copy.patient.doctor, value: visit.doctor.name },
+        { label: copy.patient.visitDate, value: formatDateOnly(visit.visitDate) },
+        {
+          label: copy.queue.colStatus,
+          value: (
+            <Badge variant={CLINICAL_STATUS_VARIANT[visit.status]}>
+              {copy.visitStatus[visit.status]}
+            </Badge>
+          ),
+        },
+      ]}
+      actions={actions}
+    />
   );
 }

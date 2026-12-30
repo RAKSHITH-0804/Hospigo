@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { PatientsSearch } from '@/components/patients/patients-search';
 import { buttonVariants } from '@/components/ui/button';
@@ -53,7 +54,11 @@ export default async function PatientsPage({ searchParams }: { searchParams?: Se
         description={staffCopy.patients.description}
         actions={
           canWrite ? (
-            <Link href="/app/patients/new" className={cn(buttonVariants(), 'touch-target')}>
+            <Link
+              href="/app/patients/new"
+              className={cn(buttonVariants(), 'touch-target patients-register')}
+            >
+              <Plus aria-hidden="true" />
               {staffCopy.patients.registerAction}
             </Link>
           ) : undefined

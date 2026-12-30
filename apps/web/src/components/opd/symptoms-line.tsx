@@ -15,10 +15,13 @@ export function SymptomsLine({
   visitId,
   initial,
   editable,
+  onEdit,
 }: {
   visitId: string;
   initial: string | null;
   editable: boolean;
+  /** When given, the list opens the editor itself (on a line of its own under the row). */
+  onEdit?: () => void;
 }) {
   const [text, setText] = useState(initial);
   const [editing, setEditing] = useState(false);
@@ -28,6 +31,7 @@ export function SymptomsLine({
       <ReceptionSymptomsEditor
         visitId={visitId}
         initial={text}
+        hideLabel
         onSaved={(saved) => {
           setText(saved);
           setEditing(false);
@@ -49,7 +53,7 @@ export function SymptomsLine({
         <button
           type="button"
           className="type-small text-primary underline-offset-4 hover:underline"
-          onClick={() => setEditing(true)}
+          onClick={onEdit ?? (() => setEditing(true))}
         >
           {copy.edit}
         </button>

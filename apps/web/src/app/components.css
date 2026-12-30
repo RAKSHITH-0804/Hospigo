@@ -7,19 +7,20 @@
  * globals.css only.
  */
 
+/* The tints and inks of the design (light). Dark values are in the dark block of tokens.css. */
 :root {
-  --tone-blue-bg: oklch(0.95 0.025 255);
-  --tone-blue-fg: oklch(0.48 0.17 262);
+  --tone-blue-bg: oklch(0.952 0.02 243.4);
+  --tone-blue-fg: oklch(0.507 0.164 255.3);
   --tone-teal-bg: oklch(0.955 0.012 258);
   --tone-teal-fg: oklch(0.45 0.05 258);
-  --tone-green-bg: oklch(0.96 0.035 155);
-  --tone-green-fg: oklch(0.45 0.12 152);
-  --tone-amber-bg: oklch(0.965 0.045 90);
-  --tone-amber-fg: oklch(0.5 0.11 70);
-  --tone-rose-bg: oklch(0.965 0.025 15);
-  --tone-rose-fg: oklch(0.52 0.19 20);
-  --tone-violet-bg: oklch(0.955 0.025 295);
-  --tone-violet-fg: oklch(0.48 0.16 295);
+  --tone-green-bg: oklch(0.951 0.027 160.9);
+  --tone-green-fg: oklch(0.517 0.121 157.1);
+  --tone-amber-bg: oklch(0.961 0.034 78.7);
+  --tone-amber-fg: oklch(0.533 0.117 65.1);
+  --tone-rose-bg: oklch(0.947 0.025 355.3);
+  --tone-rose-fg: oklch(0.545 0.173 6.8);
+  --tone-violet-bg: oklch(0.941 0.025 301.1);
+  --tone-violet-fg: oklch(0.523 0.142 299);
   --tone-sky-bg: oklch(0.96 0.02 225);
   --tone-sky-fg: oklch(0.47 0.1 232);
   --tone-orange-bg: oklch(0.96 0.03 55);
@@ -28,20 +29,11 @@
   --tone-teal-solid: var(--tone-teal-fg);
   --tone-green-solid: oklch(0.55 0.14 152);
   --tone-rose-solid: oklch(0.58 0.2 20);
-  --label-tone: oklch(0.42 0.04 258);
-  --canvas: oklch(0.975 0.005 258);
-  --hairline: oklch(0.925 0.008 230);
-  --shadow-card: 0 1px 2px oklch(0.25 0.03 240 / 0.05);
+  --label-tone: oklch(0.514 0.035 251.5);
+  /* the page colour, the same as --background of tokens.css */
+  --canvas: oklch(0.965 0.007 247.9);
+  --table-header: oklch(0.978 0.005 247.9);
   --size-chip: 2.25rem;
-  --size-button-height: 2.25rem;
-}
-
-/* Higher specificity than the :root of globals.css, so these win. */
-html:root {
-  --background: var(--canvas);
-  --border: var(--hairline);
-  --radius-card: 0.5rem;
-  --table-header: oklch(0.975 0.006 258);
 }
 
 .tone-blue {
@@ -163,9 +155,7 @@ html:root {
 .kpi-label,
 .report-tile .type-label {
   font-size: var(--font-size-small);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--label-tone);
 }
 .kpi-value,
@@ -215,16 +205,16 @@ html:root {
   background: var(--chart-secondary);
 }
 .chart-s3 {
-  stroke: oklch(0.76 0.13 85);
-  background: oklch(0.76 0.13 85);
+  stroke: var(--chart-3);
+  background: var(--chart-3);
 }
 .chart-s4 {
-  stroke: oklch(0.6 0.18 25);
-  background: oklch(0.6 0.18 25);
+  stroke: var(--chart-4);
+  background: var(--chart-4);
 }
 .chart-s5 {
-  stroke: oklch(0.8 0.02 240);
-  background: oklch(0.8 0.02 240);
+  stroke: var(--chart-5);
+  background: var(--chart-5);
 }
 
 /* Quick links: small tiles, a chip, the title and one line. */
@@ -293,13 +283,13 @@ html:root {
 a[data-slot='button'] {
   min-height: var(--size-button-height);
   font-weight: 600;
-  box-shadow: 0 1px 2px oklch(0.25 0.03 240 / 0.1);
+  box-shadow: var(--shadow-button);
 }
 
 /* a link styled as a button has a real button's weight and shadow; its height stays with its own classes */
 .ui-btn:where(a:not(.ui-btn-link)) {
   font-weight: 600;
-  box-shadow: 0 1px 2px oklch(0.25 0.03 240 / 0.1);
+  box-shadow: var(--shadow-button);
 }
 
 /* ---------------------------------------------------------------- tables */
@@ -312,7 +302,7 @@ a[data-slot='button'] {
 .data-table thead th,
 .report-table thead th,
 .ui-table thead th {
-  background: oklch(0.975 0.006 258);
+  background: var(--table-header);
   color: var(--label-tone);
   font-size: var(--font-size-small);
   font-weight: 700;
@@ -324,7 +314,7 @@ a[data-slot='button'] {
 .report-table tbody tr:hover td,
 .report-table tbody tr:hover th,
 .ui-table tbody tr:hover td {
-  background: oklch(0.975 0.008 258);
+  background: var(--row-hover);
 }
 .report-table-wrap,
 .data-table-wrap,
@@ -333,7 +323,17 @@ a[data-slot='button'] {
   border-radius: var(--radius-card);
   background: var(--card);
   box-shadow: var(--shadow-card);
-  overflow-x: auto;
+  min-width: 0;
+}
+/* no sideways scroll box any more: the header cells round their own corners */
+.ui-table thead th:first-child {
+  border-start-start-radius: var(--radius-card);
+}
+.ui-table thead th:last-child {
+  border-start-end-radius: var(--radius-card);
+}
+.ui-table tbody td {
+  overflow-wrap: break-word;
 }
 .ui-table {
   border-collapse: separate;
@@ -350,20 +350,6 @@ a[data-slot='button'] {
 }
 
 /* -------------------------------------------------------------- the pills */
-html:root {
-  --badge-success: var(--tone-green-bg);
-  --badge-success-foreground: var(--tone-green-fg);
-  --badge-warning: var(--tone-amber-bg);
-  --badge-warning-foreground: var(--tone-amber-fg);
-  --badge-info: var(--tone-blue-bg);
-  --badge-info-foreground: var(--tone-blue-fg);
-  --badge-neutral: oklch(0.95 0.008 240);
-  --badge-neutral-foreground: oklch(0.4 0.03 250);
-  --badge-navy: var(--sidebar);
-  --badge-navy-foreground: var(--sidebar-foreground);
-  --badge-danger: var(--tone-rose-bg);
-  --badge-danger-foreground: var(--tone-rose-fg);
-}
 [data-slot='badge'] {
   border: 1px solid color-mix(in oklch, currentColor 18%, transparent);
   font-weight: 600;
@@ -390,13 +376,7 @@ h1.type-title::before {
   margin-block-end: var(--space-3);
 }
 .attention-item {
-  background: color-mix(in oklch, var(--tone-bg, var(--card)) 45%, white);
-}
-
-.report-sections {
-  display: grid;
-  gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+  background: color-mix(in oklch, var(--tone-bg, var(--card)) 45%, var(--card));
 }
 
 .calendar-select {
@@ -433,38 +413,6 @@ h1.type-title::before {
   align-items: center;
   gap: var(--space-3);
 }
-.quick-avatar {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  background: var(--tone-blue-bg);
-  color: var(--tone-blue-fg);
-  font-size: var(--font-size-body);
-  font-weight: 700;
-}
-.quick-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-4);
-  padding-block: var(--space-3);
-  border-block: 1px solid var(--hairline);
-}
-.quick-facts dt {
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--label-tone);
-}
-.quick-facts dd {
-  margin: 0;
-  font-weight: 600;
-  color: var(--foreground);
-}
-
 /* Charts that grow with their card. */
 .chart-bars {
   display: grid;
@@ -547,7 +495,7 @@ a.chart-hit:hover .chart-dot-point {
   text-decoration: underline;
 }
 @media (width < 40rem) {
-  .chart-bar-label:nth-of-type(even) {
+  .chart-hit:nth-child(even) .chart-bar-label {
     visibility: hidden;
   }
 }
@@ -678,7 +626,11 @@ a.kpi-link:focus-visible {
 }
 .chart-bar-value {
   position: absolute;
-  inset-inline: -0.25rem;
+  /* centred on its bar, on the card's own colour: never read against a bar */
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  background: var(--card);
   bottom: 100%;
   margin-bottom: 0.125rem;
   font-size: 0.6875rem;

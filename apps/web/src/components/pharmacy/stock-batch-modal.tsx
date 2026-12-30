@@ -109,7 +109,31 @@ export function StockBatchModal({
     : copy.title.replace('{batch}', '…');
 
   return (
-    <Modal title={title} onClose={onClose} form>
+    <Modal
+      wide
+      title={title}
+      onClose={onClose}
+      form
+      footer={
+        batch && !loadError ? (
+          <>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {copy.close}
+            </Button>
+            {canAdjust ? (
+              <Button
+                type="submit"
+                form="ph-adjust-form"
+                disabled={saving}
+                className="touch-target"
+              >
+                {saving ? copy.adjustSaving : copy.adjustSave}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    >
       {loadError ? (
         <ErrorState message={copy.loadError} onRetry={() => setTick((n) => n + 1)} />
       ) : !batch ? (
@@ -141,6 +165,7 @@ export function StockBatchModal({
 
           {canAdjust ? (
             <form
+              id="ph-adjust-form"
               className="section-stack"
               noValidate
               aria-label={copy.adjustTitle}
@@ -185,11 +210,6 @@ export function StockBatchModal({
                   }}
                 />
               </fieldset>
-              <div className="settings-actions">
-                <Button type="submit" disabled={saving} className="touch-target">
-                  {saving ? copy.adjustSaving : copy.adjustSave}
-                </Button>
-              </div>
             </form>
           ) : null}
 
@@ -206,12 +226,6 @@ export function StockBatchModal({
               />
             )}
           </section>
-
-          <div className="settings-actions">
-            <Button type="button" variant="outline" onClick={onClose}>
-              {copy.close}
-            </Button>
-          </div>
         </div>
       )}
     </Modal>

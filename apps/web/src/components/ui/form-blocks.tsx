@@ -1,7 +1,8 @@
 'use client';
 
-import { useId, type CSSProperties, type ChangeEvent, type ReactNode } from 'react';
+import { useId, useRef, type CSSProperties, type ChangeEvent, type ReactNode } from 'react';
 import { CardHeading } from '@/components/settings/page-title';
+import { FieldShell } from '@/components/ui/field';
 import { staffCopy } from '@/config/staff-copy';
 import { cn } from '@/lib/utils';
 
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils';
  *   FormGrid   fields on a column grid (equal columns, one gap, wraps on a narrow screen);
  *   CheckField a checkbox or switch on the SAME line as its label, the help text under the label;
  *   ItemGrid   row-like data entry as a table-like grid: headings ONCE at the top, one row per item, aligned columns;
- *   FileField  a proper button plus the file name instead of the raw browser file chooser;
+ *   FileField  a field box with a button and the file name instead of the raw browser file chooser;
  *   FormActions buttons in one row at one height.
  * Field heights, label style and spacing come from InputField/SelectField; the card sets the control height.
  */
@@ -61,18 +62,55 @@ export function FormCard({
 export function FormGrid({
   children,
   minColumn,
+  columns,
   className,
 }: {
   children: ReactNode;
   /** The narrowest a column may get before the grid wraps (a CSS length, for example "12rem"). */
   minColumn?: string;
+  /** A fixed twelve-column grid: each field sits in a `FieldSpan`. */
+  columns?: 12;
   className?: string;
 }) {
-  return (
+  const grid = (
     <div
-      className={cn('form-grid', className)}
+      className={cn('form-grid', columns === 12 && 'form-grid-12', className)}
       style={minColumn ? ({ '--form-col-min': minColumn } as CSSProperties) : undefined}
     >
+      {children}
+    </div>
+  );
+  return columns === 12 ? <div className="form-grid-12-wrap">{grid}</div> : grid;
+}
+
+/** One part of a form card: a heading with an icon, then its fields; a line between parts. */
+export function FormSection({
+  title,
+  icon,
+  children,
+  className,
+}: {
+  title: string;
+  icon?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const titleId = useId();
+  return (
+    <section className={cn('ui-form-section', className)} aria-labelledby={titleId}>
+      <h2 id={titleId} className="ui-form-section-title">
+        {icon}
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** A field of a twelve-column grid (`<FormGrid columns={12}>`): how many columns it takes. */
+export function FieldSpan({ span, children }: { span: number; children: ReactNode }) {
+  return (
+    <div className="ui-field-span" style={{ '--span': span } as CSSProperties}>
       {children}
     </div>
   );
@@ -137,6 +175,8 @@ export function ItemGrid({
       aria-label={label}
       className={cn('item-grid', className)}
       style={{ '--item-cols': template } as CSSProperties}
+      // many columns need a wider box before they sit side by side (form-blocks.css)
+      data-wide={columns.length > 6 || undefined}
     >
       <div role="row" className="item-grid-head">
         {columns.map((c) => (
@@ -190,7 +230,11 @@ export function ItemCell({
   );
 }
 
-/** A file chooser that looks like the other fields: a label, a button, and the name of the file (or "no file chosen"). */
+/**
+ * A file chooser that looks like the other fields: the same label, hint and box as InputField and SelectField; inside the box
+ * the button at the left and the chosen file name (or "no file chosen"), which wraps and is never cut. The real input stays
+ * in the page (label, keyboard, form and test uploads work); it is only not drawn.
+ */
 export function FileField({
   label,
   accept,
@@ -198,6 +242,9 @@ export function FileField({
   onChange,
   inputKey,
   disabled,
+  required,
+  hint,
+  error,
 }: {
   label: string;
   accept?: string;
@@ -206,44 +253,76 @@ export function FileField({
   /** Change it to reset the chooser after an upload. */
   inputKey?: number | string;
   disabled?: boolean;
+  required?: boolean;
+  hint?: string;
+  error?: string;
 }) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const copy = staffCopy.pharmacy.form;
   return (
-    <div className="file-field">
-      <label htmlFor={id} className="type-label-strong">
-        {label}
-      </label>
+    <FieldShell label={label} htmlFor={id} required={required} hint={hint} error={error}>
       <div className="file-field-row">
         <input
           key={inputKey}
+          ref={input}
           id={id}
           type="file"
           className="file-field-input"
           accept={accept}
           disabled={disabled}
+          aria-required={required ? true : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.files?.[0] ?? null)}
         />
-        <label htmlFor={id} className="file-field-button" aria-hidden="true">
+        {/* for the mouse and a finger only: the keyboard and screen readers use the input itself */}
+        <button
+          type="button"
+          className="file-field-button"
+          tabIndex={-1}
+          aria-hidden="true"
+          disabled={disabled}
+          onClick={() => input.current?.click()}
+        >
           {copy.chooseFile}
-        </label>
-        <span className="type-small text-muted-foreground file-field-name">
+        </button>
+        <span className="type-small text-muted-foreground file-field-name break-all">
           {file ? file.name : copy.noFile}
         </span>
       </div>
-    </div>
+    </FieldShell>
   );
 }
 
-/** Buttons in one row, one height, aligned to the same baseline; `end` puts them at the right (the footer of a window). */
+/**
+ * Buttons in one row, one height, aligned to the same baseline; `end` puts them at the right (the footer of a window).
+ * `footer` is the foot of a form card: a line above, buttons at the right, `info` (a small box) at the left.
+ */
 export function FormActions({
   children,
   end,
+  footer,
+  info,
   className,
 }: {
   children: ReactNode;
   end?: boolean;
+  footer?: boolean;
+  info?: ReactNode;
   className?: string;
 }) {
-  return <div className={cn('form-actions', end && 'form-actions-end', className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        'form-actions',
+        (end || footer) && 'form-actions-end',
+        footer && 'form-actions-footer',
+        className,
+      )}
+    >
+      {info ? <div className="form-actions-info">{info}</div> : null}
+      {children}
+    </div>
+  );
 }

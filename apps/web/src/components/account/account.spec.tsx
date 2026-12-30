@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AccountPage } from '@/components/account/account-page';
+import { SettingsHelp } from '@/components/settings/settings-help';
 import { staffScreenConfig } from '@/config/settings';
 import { sessionConfig } from '@/config/session';
 import { staffCopy } from '@/config/staff-copy';
@@ -69,7 +70,8 @@ describe('My profile page', () => {
     renderPage(me({ roles: ['Pharmacist'] }), <p>Doctor part here</p>);
     expect(screen.getByText('STF001')).toBeTruthy();
     expect(screen.getByText('Main Branch')).toBeTruthy();
-    expect(screen.getByText('Pharmacist')).toBeTruthy();
+    // under the name in the identity card, and again as a fact
+    expect(screen.getAllByText('Pharmacist')).toHaveLength(2);
     expect(screen.getByText('Doctor part here')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: new RegExp(staffCopy.settings.help.show) }),
@@ -81,6 +83,28 @@ describe('My profile page', () => {
     expect(screen.getAllByText(copy.details.none)).toHaveLength(2);
     render(<AccountPage initial={null} initialErrorCode="UNAVAILABLE" />);
     expect(screen.getByRole('alert').textContent).toBe(staffCopy.errors.unreachable);
+  });
+});
+
+describe('help on My profile', () => {
+  it('is one entry for a doctor and tells both the account and the doctor help', () => {
+    const pages = staffCopy.settings.help.pages;
+    render(
+      <AccountPage initial={me()} initialErrorCode={null} moreHelpPageId="doctor-profile">
+        <SettingsHelp pageId="doctor-profile" />
+      </AccountPage>,
+    );
+    const show = screen.getAllByRole('button', { name: new RegExp(staffCopy.settings.help.show) });
+    expect(show).toHaveLength(1);
+    fireEvent.click(show[0]!);
+    const text = screen.getByRole('region', {
+      name: staffCopy.settings.help.aboutTitle,
+    }).textContent;
+    for (const page of [pages['account']!, pages['doctor-profile']!]) {
+      for (const line of [page.what, page.example, ...page.steps, ...page.good]) {
+        expect(text).toContain(line);
+      }
+    }
   });
 });
 

@@ -1,0 +1,44 @@
+screen_id,status,evidence
+BIL-020,verified,light-1366-_app_billing_collection.png
+BIL-021,verified,light-320/768 and dark-1366 collection_date_2026_12_26.png
+BIL-022,implemented,inherits shared design and area-billing.css; not rendered
+BIL-023,verified,light-1366/390-_app_billing_bills.png
+BIL-024,implemented,inherits shared design and area-billing.css; not rendered
+BIL-025,implemented,inherits shared design and area-billing.css; not rendered
+BIL-026,verified,dep-320.png; dep-1366.png; dark-390/1024/1920 deposits (overflow checked)
+BIL-011,verified,refunds-1366.png (empty state only; no request rows)
+BIL-013,implemented,inherits shared design and area-billing.css; not rendered
+BIL-027,verified,refunds-1366.png; light-768-_app_billing_refunds.png
+BIL-028,verified,refunds-1366.png (empty state only)
+BIL-030,verified,light-390-_app_billing_dues.png (empty state only)
+BIL-031,implemented,inherits shared design and area-billing.css; not rendered
+BIL-010,implemented,inherits shared design and area-billing.css; not rendered
+BIL-005,verified,light-1366/390-_app_investigations_tab_receipts.png (empty state only; no billed tests)
+BIL-012,implemented,inherits shared design and area-billing.css; not rendered
+OPD-024,implemented,same section seen inside Billing (refunds-1366.png); outside-Billing address not seen
+OPD-027,implemented,inherits shared design and area-billing.css; not rendered
+OPD-028,implemented,inherits shared design and area-billing.css; not rendered
+IPD-007,implemented,"inherits shared design; recovery view not triggered"
+IPD-017,verified,file-Charges-320.png; file-Charges-1366.png
+IPD-018,verified,dlg-charge.png
+IPD-019,verified,"discount dialog opened at 390, overflow checked; screenshot dlg-discount.png"
+IPD-020,verified,"review dlg/dark-320-Reverse.png (charge reversal; discount reversal uses the same dialog)"
+IPD-021,verified,dlg-deposit.png
+IPD-022,implemented,inherits shared design and area-billing.css; not rendered
+IPD-023,verified,dlg-refundnow.png; dlg-refundnow2.png
+IPD-024,verified,file-Billing-1366.png; file-Billing-320.png (overflow checked)
+IPD-025,implemented,inherits shared design and area-billing.css; not rendered
+IPD-026,implemented,inherits shared design and area-billing.css; not rendered
+IPD-033,verified,appr-1366.png; dark-390-_app_ipd_refunds.png
+IPD-034,implemented,inherits shared design and area-billing.css; not rendered
+IPD-035,implemented,inherits shared design and area-billing.css; not rendered
+IPD-036,implemented,inherits shared design and area-billing.css; not rendered
+IPD-037,implemented,page seen only with the not-a-doctor notice; signing rows not seen
+IPD-038,implemented,inherits shared design and area-billing.css; not rendered
+IPD-039,verified,reports-390.png (empty state only)
+IPD-053,implemented,inherits shared design and area-billing.css; not rendered
+IPD-056,verified,rcpt-390.png
+IPD-058,verified,dep-320.png; dep-1366.png
+IPD-059,verified,refunds-1366.png
+IPD-063,implemented,inherits shared design and area-billing.css; not rendered
+NEW-billing-1,verified,Money statement print /print/ipd/admissions/[id]/money: light-320 money.png

@@ -8,7 +8,6 @@ import { fill } from '@/lib/opd/clinical-format';
 import { hasWriting, type InkColumn, type InkFieldView, type InkViewMap } from '@/lib/opd/ink';
 import type { NoteDraft } from '@/lib/opd/note-draft';
 import { EMPTY_VALUE, formatDateOnly } from '@/lib/patients/format';
-import { cn } from '@/lib/utils';
 
 const copy = staffCopy.opd.clinical.consult;
 
@@ -72,12 +71,14 @@ function NoteBlock({
         {head}
         <div className="note-box">
           {penFilled && ink?.strokes ? (
-            <InkSvg
-              doc={ink.strokes}
-              className="note-ink"
-              ruled
-              label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
-            />
+            <div className="ink-scroll" tabIndex={0}>
+              <InkSvg
+                doc={ink.strokes}
+                className="note-ink"
+                ruled
+                label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
+              />
+            </div>
           ) : null}
           {penFilled ? (
             <div className="note-converted">
@@ -97,12 +98,14 @@ function NoteBlock({
       <div className="note-block" data-testid={`note-${column}`}>
         {head}
         <div className="note-box">
-          <InkSvg
-            doc={ink.strokes}
-            className="note-ink"
-            ruled
-            label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
-          />
+          <div className="ink-scroll" tabIndex={0}>
+            <InkSvg
+              doc={ink.strokes}
+              className="note-ink"
+              ruled
+              label={fill(copy.handwritingAlt, { field: label.toLowerCase() })}
+            />
+          </div>
           <div className="note-converted">
             <p className="note-converted-label">{copy.convertedText}</p>
             {state ? (
@@ -188,11 +191,12 @@ function followUpHint(date: string): string {
 }
 
 /**
- * The notes of a consultation in ONE row: Symptoms, Diagnosis, Advice and a narrow Follow-up column (date and quick
- * chips). Each block remembers how it was filled (typed or pen); a doctor can mix them in one note. The same layout is
+ * The notes of a consultation in two parts: `findings` (reception's line, Symptoms, Diagnosis) and `advice` (Advice,
+ * the follow-up date and its quick chips). Each block remembers how it was filled (typed or pen); a doctor can mix them in one note. The same layout is
  * kept, locked, once the consultation is completed.
  */
 export function ConsultNoteFields({
+  part,
   note,
   onChange,
   readOnly,
@@ -203,6 +207,7 @@ export function ConsultNoteFields({
   calendar,
   receptionLine,
 }: {
+  part: 'findings' | 'advice';
   note: NoteDraft;
   onChange: (patch: Partial<NoteDraft>) => void;
   readOnly: boolean;
@@ -221,7 +226,7 @@ export function ConsultNoteFields({
   ];
   return (
     <div className="consult-notes">
-      {receptionLine ? (
+      {receptionLine && part === 'findings' ? (
         <p className="reception-strip" data-testid="reception-strip">
           <User aria-hidden="true" className="size-4 shrink-0" />
           <span>
@@ -230,7 +235,7 @@ export function ConsultNoteFields({
         </p>
       ) : null}
       <div className="notes-row">
-        {BLOCKS.map((b) => (
+        {BLOCKS.filter((b) => (b.column === 'advice') === (part === 'advice')).map((b) => (
           <NoteBlock
             key={b.column}
             column={b.column}
@@ -244,46 +249,50 @@ export function ConsultNoteFields({
             onConvertAgain={onConvertAgain}
           />
         ))}
-        <div className={cn('notes-followup')} data-testid="note-followUp">
-          {readOnly ? (
-            <>
-              <p className="type-label text-muted-foreground">{copy.followUpDate}</p>
-              {note.followUpDate ? (
-                <>
-                  <p className="followup-locked">{formatDateOnly(note.followUpDate)}</p>
-                  <p className="type-small text-muted-foreground">
-                    {followUpHint(note.followUpDate)}
-                  </p>
-                </>
-              ) : (
-                <p className="followup-locked">{EMPTY_VALUE}</p>
-              )}
-            </>
-          ) : (
-            <>
-              <DatePicker
-                label={copy.followUpDate}
-                value={note.followUpDate}
-                min={calendar.minDate}
-                weekStart={calendar.weekStart}
-                quickDays={calendar.quickDays}
-                onChange={(iso) => onChange({ followUpDate: iso })}
-              />
-              <div className="followup-chips">
-                {quick.map((q) => (
-                  <button
-                    key={q.days}
-                    type="button"
-                    className="followup-chip"
-                    onClick={() => onChange({ followUpDate: addDays(hospitalTodayIso(), q.days) })}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+        {part === 'advice' ? (
+          <div className="notes-followup" data-testid="note-followUp">
+            {readOnly ? (
+              <>
+                <p className="type-label text-muted-foreground">{copy.followUpDate}</p>
+                {note.followUpDate ? (
+                  <>
+                    <p className="followup-locked">{formatDateOnly(note.followUpDate)}</p>
+                    <p className="type-small text-muted-foreground">
+                      {followUpHint(note.followUpDate)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="followup-locked">{EMPTY_VALUE}</p>
+                )}
+              </>
+            ) : (
+              <>
+                <DatePicker
+                  label={copy.followUpDate}
+                  value={note.followUpDate}
+                  min={calendar.minDate}
+                  weekStart={calendar.weekStart}
+                  quickDays={calendar.quickDays}
+                  onChange={(iso) => onChange({ followUpDate: iso })}
+                />
+                <div className="followup-chips">
+                  {quick.map((q) => (
+                    <button
+                      key={q.days}
+                      type="button"
+                      className="followup-chip"
+                      onClick={() =>
+                        onChange({ followUpDate: addDays(hospitalTodayIso(), q.days) })
+                      }
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
       </div>
     </div>
   );

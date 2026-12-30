@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { CodeFormatCard } from '@/components/staff/code-format-card';
 import { RolesManager } from '@/components/staff/roles-manager';
 import { staffCopy } from '@/config/staff-copy';
+import { rolePermissionCopy as words } from '@/config/staff-copy/role-permissions';
 import type {
   CatalogPermission,
   RoleTemplate,
@@ -22,6 +23,12 @@ jest.mock('@/lib/staff/client', () => ({
 }));
 
 const copy = staffCopy.staffAdmin.roles;
+const named = (code: string) => words.words[code]!.label;
+const VIEW_VISITS = named('opd.visits.read');
+const VIEW_PATIENTS = named('patients.registry.read');
+const REGISTER = named('patients.registry.write');
+const sectionCount = (n: number, total: number) =>
+  words.sectionCount.replace('{n}', String(n)).replace('{total}', String(total));
 const role = (over: Partial<RoleView> = {}): RoleView => ({
   id: 'r1',
   code: 'LAB',
@@ -82,13 +89,15 @@ beforeEach(() => {
 describe('RolesManager', () => {
   it('lists the roles with power counts and who holds them; the ready-made ones are fixed', () => {
     renderRoles();
-    const sys = screen.getByText('Super admin').closest('li') as HTMLElement;
+    const sys = screen.getByText('Super admin').closest('tr') as HTMLTableRowElement;
     expect(within(sys).getByText(copy.readyMade)).toBeTruthy();
     expect(within(sys).getByText(copy.fixedNote)).toBeTruthy();
     expect(within(sys).queryByRole('button')).toBeNull();
-    expect(within(sys).getByText(/Powers: 2 · Held by 1/)).toBeTruthy();
-    const mine = screen.getByText('Lab clerk').closest('li') as HTMLElement;
-    expect(within(mine).getByText(/Powers: 1 · Held by nobody/)).toBeTruthy();
+    expect(sys.cells[2]!.textContent).toBe('2');
+    expect(sys.cells[3]!.textContent).toBe('1');
+    const mine = screen.getByText('Lab clerk').closest('tr') as HTMLTableRowElement;
+    expect(mine.cells[2]!.textContent).toBe('1');
+    expect(mine.cells[3]!.textContent).toBe('0');
     expect(within(mine).getByRole('button', { name: `Lab clerk: ${copy.edit}` })).toBeTruthy();
   });
 
@@ -112,8 +121,8 @@ describe('RolesManager', () => {
     expect(screen.getByText(copy.groupNames.opd!)).toBeTruthy();
     expect(screen.getByText(copy.groupNames.patients!)).toBeTruthy();
     expect(screen.getByText('zzz')).toBeTruthy(); // an area without a name shows as it is
-    expect(screen.getByLabelText('View patients')).toBeTruthy();
-    expect(screen.getByText('(0 ticked)')).toBeTruthy();
+    expect(screen.getByLabelText(VIEW_PATIENTS)).toBeTruthy();
+    expect(screen.getByText('0 ticked')).toBeTruthy();
   });
 
   it('a ready-made role fills the powers and the empty name; the person can still change them', () => {
@@ -121,11 +130,11 @@ describe('RolesManager', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.add }));
     fireEvent.change(screen.getByLabelText(copy.form.template), { target: { value: 'NURSE' } });
     expect((screen.getByLabelText(copy.form.name) as HTMLInputElement).value).toBe('Nurse');
-    expect((screen.getByLabelText('View visits') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Register patients') as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText('(2 ticked)')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Register patients'));
-    expect(screen.getByText('(3 ticked)')).toBeTruthy();
+    expect((screen.getByLabelText(VIEW_VISITS) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText(REGISTER) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText('2 ticked')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(REGISTER));
+    expect(screen.getByText('3 ticked')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe(
       copy.form.templateApplied.replace('{name}', 'Nurse'),
     );
@@ -156,7 +165,7 @@ describe('RolesManager', () => {
     renderRoles();
     fireEvent.click(screen.getByRole('button', { name: copy.add }));
     fireEvent.change(screen.getByLabelText(copy.form.name), { target: { value: 'Fresh role' } });
-    fireEvent.click(screen.getByLabelText('View visits'));
+    fireEvent.click(screen.getByLabelText(VIEW_VISITS));
     fireEvent.click(screen.getByRole('button', { name: copy.form.save }));
     await waitFor(() => expect(createMock).toHaveBeenCalled());
     expect(createMock).toHaveBeenCalledWith({
@@ -178,9 +187,9 @@ describe('RolesManager', () => {
     });
     renderRoles();
     fireEvent.click(screen.getByRole('button', { name: `Lab clerk: ${copy.edit}` }));
-    expect((screen.getByLabelText('View patients') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('View visits') as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(screen.getByLabelText('View visits'));
+    expect((screen.getByLabelText(VIEW_PATIENTS) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText(VIEW_VISITS) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByLabelText(VIEW_VISITS));
     fireEvent.change(screen.getByLabelText(copy.form.name), { target: { value: 'Lab clerk 2' } });
     fireEvent.click(screen.getByRole('button', { name: copy.form.save }));
     await waitFor(() => expect(updateMock).toHaveBeenCalled());
@@ -196,7 +205,7 @@ describe('RolesManager', () => {
     renderRoles();
     fireEvent.click(screen.getByRole('button', { name: copy.add }));
     fireEvent.change(screen.getByLabelText(copy.form.name), { target: { value: 'Lab clerk' } });
-    fireEvent.click(screen.getByLabelText('View visits'));
+    fireEvent.click(screen.getByLabelText(VIEW_VISITS));
     fireEvent.click(screen.getByRole('button', { name: copy.form.save }));
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.getByRole('alert').textContent).toContain(
@@ -213,7 +222,7 @@ describe('RolesManager', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: copy.add }));
     fireEvent.change(screen.getByLabelText(copy.form.name), { target: { value: 'Lab clerk' } });
-    fireEvent.click(screen.getByLabelText('View visits'));
+    fireEvent.click(screen.getByLabelText(VIEW_VISITS));
     fireEvent.click(screen.getByRole('button', { name: copy.form.save }));
     const inside = await within(screen.getByRole('dialog')).findByRole('alert');
     expect(inside.textContent).toContain(staffCopy.settings.settingsErrors.reasons.DUPLICATE);
@@ -227,17 +236,24 @@ describe('RolesManager', () => {
     ).toBeTruthy();
   });
 
-  it('a role that people hold says why it cannot be deactivated', () => {
-    renderRoles([role({ id: 'r2', name: 'In use', assignedCount: 3 })]);
-    expect(screen.getByText(copy.cannotDeactivate)).toBeTruthy();
+  it('a role that people hold says beside its button why it cannot be deactivated', () => {
+    renderRoles([
+      role({ id: 'r2', name: 'In use', assignedCount: 3 }),
+      role({ id: 'r3', name: 'One holder', assignedCount: 1 }),
+    ]);
+    expect(screen.getByText(words.heldByMany.replace('{n}', '3'))).toBeTruthy();
+    expect(screen.getByText(words.heldByOne)).toBeTruthy();
   });
 
-  it('Switch off only for a role nobody holds; a role in use has no such button', () => {
+  it('Switch off only for a role nobody holds; for a role in use the button is disabled', () => {
     renderRoles([role(), role({ id: 'r2', name: 'In use', assignedCount: 3 })]);
     expect(
       screen.getByRole('button', { name: `Lab clerk: ${copy.actions.switchOff}` }),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: `In use: ${copy.actions.switchOff}` })).toBeNull();
+    const held = screen.getByRole('button', { name: `In use: ${copy.actions.switchOff}` });
+    expect((held as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(held);
+    expect(actionMock).not.toHaveBeenCalled();
   });
 
   it('Switch off and Switch on call the API and show the new state', async () => {
@@ -266,6 +282,71 @@ describe('RolesManager', () => {
         staffCopy.staffAdmin.errors.conflicts.ROLE_IN_USE,
       ),
     );
+  });
+});
+
+describe('Role window: sections, search and footer', () => {
+  const openAdd = () => {
+    renderRoles();
+    fireEvent.click(screen.getByRole('button', { name: copy.add }));
+  };
+  const section = (group: string) =>
+    screen.getByRole('button', { name: new RegExp(`^${copy.groupNames[group]}(?!:)`) });
+  const ticked = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).checked;
+
+  it('only the first section is open; a header opens and closes its own', () => {
+    openAdd();
+    expect(section('opd').getAttribute('aria-expanded')).toBe('true');
+    expect(section('patients').getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(section('patients'));
+    expect(section('patients').getAttribute('aria-expanded')).toBe('true');
+    expect(section('opd').getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(section('opd'));
+    expect(section('opd').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('Select all and Clear act on one section and its count follows', () => {
+    openAdd();
+    const name = copy.groupNames.patients;
+    fireEvent.click(screen.getByRole('button', { name: `${name}: ${words.selectAll}` }));
+    expect(ticked(VIEW_PATIENTS)).toBe(true);
+    expect(ticked(REGISTER)).toBe(true);
+    expect(ticked(VIEW_VISITS)).toBe(false);
+    expect(section('patients').textContent).toContain(sectionCount(2, 2));
+    expect(screen.getByText('2 ticked')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: `${name}: ${words.clear}` }));
+    expect(screen.getByText('0 ticked')).toBeTruthy();
+  });
+
+  it('Select all leaves a box the person may not tick', () => {
+    render(
+      <RolesManager
+        initial={{ items: [], canWrite: true, canMakeAdminRoles: false }}
+        catalog={[{ code: 'user.write', description: 'Write users', group: 'user' }]}
+        templates={[]}
+        initialErrorCode={null}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: copy.add }));
+    fireEvent.click(
+      screen.getByRole('button', { name: `${copy.groupNames.user}: ${words.selectAll}` }),
+    );
+    expect(screen.getByText('0 ticked')).toBeTruthy();
+  });
+
+  it('search shows only the matching permissions, or says there are none', () => {
+    openAdd();
+    fireEvent.change(screen.getByLabelText(words.search), { target: { value: 'register' } });
+    expect(screen.getByLabelText(REGISTER)).toBeTruthy();
+    expect(screen.queryByLabelText(VIEW_VISITS)).toBeNull();
+    expect(section('patients').getAttribute('aria-expanded')).toBe('true');
+    fireEvent.change(screen.getByLabelText(words.search), { target: { value: 'qqqq' } });
+    expect(screen.getByText(words.noMatch)).toBeTruthy();
+  });
+
+  it('an unknown code keeps the catalogue description', () => {
+    openAdd();
+    expect(screen.getByLabelText('Unknown group thing')).toBeTruthy();
   });
 });
 
@@ -334,7 +415,12 @@ describe('roles that manage staff or roles', () => {
         initialErrorCode={null}
       />,
     );
-  const box = () => screen.getByRole('checkbox', { name: /Manage staff/ }) as HTMLInputElement;
+  const box = () =>
+    // its section is not the first, so it starts closed
+    screen.getByRole('checkbox', {
+      name: /Add and change staff/,
+      hidden: true,
+    }) as HTMLInputElement;
 
   it('a locked role has no buttons and says why', () => {
     open(
@@ -353,7 +439,7 @@ describe('roles that manage staff or roles', () => {
     expect(
       screen.queryByRole('button', { name: `Desk lead: ${copy.actions.switchOff}` }),
     ).toBeNull();
-    expect(screen.queryByText(copy.cannotDeactivate)).toBeNull();
+    expect(screen.queryByText(words.heldByOne)).toBeNull();
   });
 
   it('the Admin power cannot be ticked by anyone but the Super Admin', () => {

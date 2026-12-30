@@ -223,12 +223,12 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
           <fieldset disabled={saving} className="section-stack">
             {body}
           </fieldset>
-          <div className="settings-actions">
-            <Button type="submit" disabled={saving} className="touch-target">
-              {saving ? setupCopy.saving : setupCopy.save}
-            </Button>
+          <div className="settings-actions ipd-dialog-foot">
             <Button type="button" variant="outline" disabled={saving} onClick={close}>
               {setupCopy.cancel}
+            </Button>
+            <Button type="submit" disabled={saving} className="touch-target">
+              {saving ? setupCopy.saving : setupCopy.save}
             </Button>
           </div>
         </form>
@@ -429,7 +429,7 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
                   effectiveFrom: form.effectiveFrom ?? '',
                 },
               },
-            <>
+            <div className="ipd-pair">
               <InputField
                 label={copy.code}
                 value={form.code ?? ''}
@@ -444,7 +444,7 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
               />
               {money('price', copy.amount)}
               {startDate(list.today)}
-            </>,
+            </div>,
           )
         : null}
 
@@ -479,10 +479,10 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
                   effectiveFrom: form.effectiveFrom ?? '',
                 },
               },
-            <>
+            <div className="ipd-pair">
               {money('price', copy.newPrice)}
               {startDate(list.today)}
-            </>,
+            </div>,
             <History id={dialog.item.id} />,
           )
         ) : (
@@ -537,12 +537,12 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
                 setChosen(value);
               }}
             />
-            <div className="settings-actions">
-              <Button type="submit" className="touch-target">
-                {copy.continue}
-              </Button>
+            <div className="settings-actions ipd-dialog-foot">
               <Button type="button" variant="outline" onClick={close}>
                 {setupCopy.cancel}
+              </Button>
+              <Button type="submit" className="touch-target">
+                {copy.continue}
               </Button>
             </div>
           </form>
@@ -562,7 +562,10 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
                 {`${waitingLine(dialog.test.waitingOrders)} ${copy.waitingDo}`}
               </Alert>
             ) : null}
-            <div className="settings-actions">
+            <div className="settings-actions ipd-dialog-foot">
+              <Button type="button" variant="outline" disabled={saving} onClick={close}>
+                {setupCopy.cancel}
+              </Button>
               <Button
                 type="button"
                 variant="destructive"
@@ -581,9 +584,6 @@ export function ProcedureItems({ initial }: { initial: ProcedureList | null }) {
                 }}
               >
                 {saving ? setupCopy.saving : copy.confirm}
-              </Button>
-              <Button type="button" variant="outline" disabled={saving} onClick={close}>
-                {setupCopy.cancel}
               </Button>
             </div>
           </div>

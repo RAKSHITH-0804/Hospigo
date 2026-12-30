@@ -8,7 +8,7 @@ import { ageDisplay, formatDateOnly, formatRegisteredOn, genderLabel } from '@/l
 import type { FormConfigField, PatientDetail } from '@/lib/patients/types';
 import { relativeLine } from '@/lib/patients/relative';
 import type { InvestigationPrintData } from '@/lib/radiology/types';
-import type { PrintItem } from './types';
+import type { PrintItem, PrintTemplate } from './types';
 
 /**
  * What each document has to say, in the order of the document's field list (the API's
@@ -123,13 +123,15 @@ export function receiptItems(visit: VisitView, hospitalName: string): PrintItem[
 
 /**
  * The bill of lab tests, scans or both (the Investigations page), for the hospital's TESTS_RECEIPT design. It is the OPD
- * receipt's values; a later print puts DUPLICATE next to the bill number, and a bill with a scan ends with the note that
- * no refund is given once the scan is done (a hospital's own design cannot hold a new box, so the note and the mark ride on
- * the bill number and the last line).
+ * receipt's values; a later print puts DUPLICATE next to the bill number, and a bill with a scan carries the note that
+ * no refund is given once the scan is done. A hospital's own design cannot hold a new box, so the mark rides on the bill
+ * number and the note goes under "Paid", where the design has room: an extra row in the items box printed over "Total".
+ * A refunded bill carries it under "Payment"; a design without a "Paid" value keeps it as the last item row.
  */
 export function investigationBillItems(
   data: InvestigationPrintData,
   hospitalName: string,
+  template?: Pick<PrintTemplate, 'layout'> | null,
 ): PrintItem[] {
   const visitLike = {
     bill: data.bill,
@@ -141,12 +143,30 @@ export function investigationBillItems(
     createdByName: data.bill.billedBy ?? null,
   } as unknown as VisitView;
   const note = data.hasScans ? staffCopy.investigations.print.noRefundNote : '';
+  const shows = (field: string) =>
+    template?.layout.elements.some((element) =>
+      element.content?.paragraphs.some((p) =>
+        p.runs.some((run) => run.t === 'field' && run.field === field),
+      ),
+    ) === true;
+  // a refunded bill prints "Refunded" right under "Paid", so there the note goes under "Payment"
+  const carrier =
+    data.bill.refundedPaise > 0 && shows('refunded') && shows('paymentModes')
+      ? ['paymentModes']
+      : shows('paid')
+        ? ['paid']
+        : ['lines', 'linesNumbered'];
   return receiptItems(visitLike, hospitalName).map((item): PrintItem => {
     if (item.key === 'billNumber' && data.duplicate && 'text' in item) {
       return { ...item, text: `${item.text} · ${staffCopy.investigations.print.duplicate}`.trim() };
     }
-    if (note && (item.key === 'lines' || item.key === 'linesNumbered') && 'pairs' in item) {
-      return { ...item, pairs: [...item.pairs, [note, '']] };
+    if (note && carrier.includes(item.key)) {
+      if ('text' in item) {
+        return { ...item, text: `${item.text}\n${note}` };
+      }
+      if ('pairs' in item) {
+        return { ...item, pairs: [...item.pairs, [note, '']] };
+      }
     }
     return item;
   });

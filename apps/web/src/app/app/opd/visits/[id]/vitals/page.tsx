@@ -50,6 +50,7 @@ export default async function VisitVitalsPage({ params }: { params: Promise<{ id
       }
       locked={vitals.data.visit.status === 'COMPLETED'}
       backHref={QUEUE_PATH}
+      canViewProfile={session.permissions?.includes('patients.registry.read') ?? false}
     />
   );
 }

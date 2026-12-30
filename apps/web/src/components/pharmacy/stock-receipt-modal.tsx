@@ -74,6 +74,7 @@ export function StockReceiptModal({
 
   return (
     <Modal
+      wide
       title={copy.detailTitle.replace('{invoice}', receipt?.supplierInvoiceNo ?? '…')}
       onClose={onClose}
       form
@@ -97,6 +98,7 @@ export function StockReceiptModal({
             ariaLabel={copy.detailTitle.replace('{invoice}', receipt.supplierInvoiceNo)}
             columns={columns}
             rows={receipt.lines.map((l) => ({ ...l, id: `${l.lineNo}` }))}
+            stacksBelow="medium"
             stackOnPhone
           />
           <div className="settings-actions">

@@ -1,5 +1,7 @@
 import { staffCopy } from '@/config/staff-copy';
 import {
+  categorizeSettingsSections,
+  SETTINGS_CATEGORIES,
   firstSectionRoute,
   SETTINGS_GROUPS,
   SETTINGS_SECTIONS,
@@ -44,6 +46,21 @@ describe('the settings menu', () => {
       ],
       ['radiology', ['radiology-scans', 'radiology-consumables', 'radiology-options']],
     ]);
+  });
+
+  it('every Settings page is in exactly one category of the hub, and Administration pages in none', () => {
+    const listed = SETTINGS_CATEGORIES.flatMap((c) => [...c.sectionIds] as string[]);
+    const settingsIds = SETTINGS_SECTIONS.filter((s) => !s.area).map((s) => s.id);
+    expect([...listed].sort()).toEqual([...settingsIds].sort());
+    expect(categorizeSettingsSections(SETTINGS_SECTIONS).map((c) => c.id)).toEqual([
+      'general',
+      'clinical',
+      'billing',
+      'printing',
+      'pharmacy',
+      'radiology',
+    ]);
+    expect(categorizeSettingsSections([])).toEqual([]);
   });
 
   it('the Prices section is for people who may change prices only', () => {

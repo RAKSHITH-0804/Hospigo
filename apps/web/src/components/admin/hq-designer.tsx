@@ -1,6 +1,7 @@
 'use client';
 
 import { PrintingSettings } from '@/components/print/printing-settings';
+import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
 import { patientsApi } from '@/lib/patients/client';
 import type {
@@ -33,8 +34,10 @@ export function HqDesigner({
     });
   return (
     <div className="section-stack">
-      <h1 className="type-heading font-medium">{copy.designerTitle.replace('{name}', name)}</h1>
-      <p className="type-label text-muted-foreground">{copy.designerHint}</p>
+      <PageHeader
+        title={copy.designerTitle.replace('{name}', name)}
+        description={copy.designerHint}
+      />
       <PrintingSettings
         templates={[template]}
         presets={[]}

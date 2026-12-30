@@ -61,6 +61,23 @@ describe('the main menu has exactly one active item', () => {
   });
 });
 
+describe('the HQ menu: Hospitals is current only on the hospitals list and a hospital', () => {
+  const hq = ['/admin', '/admin/onboard', '/admin/activity'].map((href) => ({ href }));
+  it.each([
+    ['/admin', '/admin'],
+    ['/admin/hospitals', '/admin'],
+    ['/admin/hospitals/h1', '/admin'],
+    ['/admin/onboard', '/admin/onboard'],
+    ['/admin/profile', undefined],
+    ['/admin/health', undefined],
+    ['/admin/imports', undefined],
+    ['/admin/modules', undefined],
+    ['/admin/staff', undefined],
+  ])('%s', (path, expected) => {
+    expect(activeMainHref(path, hq)).toBe(expected);
+  });
+});
+
 describe('the Pharmacy menu has exactly one active item', () => {
   const admin = pharmacyNavFor([
     'pharmacy.inbox.read',

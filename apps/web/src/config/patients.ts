@@ -218,7 +218,10 @@ export function patientFormFieldSpan(field: {
   return byType ?? PATIENT_FORM_SPAN_BY_DATA_TYPE.TEXT;
 }
 
-/** Stable form element id so page-header actions can submit via the `form` attribute. */
+/** How many patients the lookup beside the registration form lists. */
+export const PATIENT_LOOKUP_SIZE = 6;
+
+/** Stable form element id, so a button can submit the form through its `form` attribute. */
 export const PATIENT_FORM_ELEMENT_ID = 'patient-form';
 
 export type PatientsWebConfig = {

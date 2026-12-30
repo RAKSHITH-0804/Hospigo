@@ -2,10 +2,13 @@
 
 import { Alert } from '@/components/ui/alert';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
+import { HeaderActions } from '@/components/settings/page-title';
 import { SettingBlock } from '@/components/settings/setting-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { FormActions } from '@/components/ui/form-blocks';
 import { InputField, SelectField } from '@/components/ui/field';
 import { Modal } from '@/components/ui/modal';
 import { settingsScreenConfig } from '@/config/settings';
@@ -279,6 +282,7 @@ export function VitalsFieldsScreen({
               type="button"
               variant="outline"
               size="sm"
+              className="settings-row-link"
               aria-haspopup="dialog"
               aria-label={`${r.name}: ${copy.edit}`}
               onClick={() => openDialog(r)}
@@ -302,11 +306,12 @@ export function VitalsFieldsScreen({
 
   return (
     <SettingBlock title={copy.title} description={copy.description}>
-      <div className="settings-actions">
+      <HeaderActions>
         <Button type="button" className="touch-target" onClick={() => openDialog('new')}>
+          <Plus aria-hidden="true" />
           {copy.add}
         </Button>
-      </div>
+      </HeaderActions>
       {dialog === null && flash ? (
         <p
           role={flash.kind === 'error' ? 'alert' : 'status'}
@@ -406,10 +411,7 @@ export function VitalsFieldsScreen({
                 <p className="type-small text-muted-foreground">{copy.warnHint}</p>
               ) : null}
             </fieldset>
-            <div className="settings-actions">
-              <Button type="submit" disabled={saving} className="touch-target">
-                {saving ? copy.saving : copy.save}
-              </Button>
+            <FormActions footer>
               <Button
                 type="button"
                 variant="outline"
@@ -418,7 +420,10 @@ export function VitalsFieldsScreen({
               >
                 {copy.cancel}
               </Button>
-            </div>
+              <Button type="submit" disabled={saving} className="touch-target">
+                {saving ? copy.saving : copy.save}
+              </Button>
+            </FormActions>
           </form>
         </Modal>
       ) : null}

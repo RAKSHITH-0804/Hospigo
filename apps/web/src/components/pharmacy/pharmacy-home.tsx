@@ -1,7 +1,8 @@
 'use client';
 
 import { Pill } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { PageActionsProvider } from '@/components/pharmacy/page-actions';
 import { EmptyState } from '@/components/states/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { staffCopy } from '@/config/staff-copy';
@@ -10,8 +11,18 @@ const copy = staffCopy.pharmacy;
 
 export type PharmacyTab = { value: string; content: ReactNode };
 
-/** Pages that already bring their own cards (no second card around them). */
-const OWN_CARDS: readonly string[] = ['opening'];
+/** Pages that already bring their own panels (no second card around them). */
+const OWN_CARDS: readonly string[] = [
+  'changes',
+  'medicines',
+  'offers',
+  'opening',
+  'orders',
+  'reports',
+  'stock',
+  'suppliers',
+  'transfers',
+];
 
 /**
  * One Pharmacy page: a title, ONE plain line saying what the page is for, and the list the sidebar opened. The sections
@@ -30,6 +41,8 @@ export function PharmacyHome({
   actions?: ReactNode;
 }) {
   const current = tabs.find((t) => t.value === initialTab) ?? tabs[0];
+  // where the open list draws its own buttons (see PageActions)
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   if (!current) {
     return (
       <div className="section-stack content-container-inner">
@@ -47,19 +60,26 @@ export function PharmacyHome({
       <PageHeader
         title={copy.nav.items[current.value] ?? copy.tabs[current.value] ?? current.value}
         description={copy.nav.purpose[current.value]}
-        actions={actions}
+        actions={
+          <>
+            <div ref={setSlot} className="ph-header-slot" />
+            {actions}
+          </>
+        }
       />
-      {OWN_CARDS.includes(current.value) ? (
-        <div id={`pharmacy-panel-${current.value}`}>{current.content}</div>
-      ) : (
-        <div
-          id={`pharmacy-panel-${current.value}`}
-          className="form-card"
-          data-testid="pharmacy-page-card"
-        >
-          {current.content}
-        </div>
-      )}
+      <PageActionsProvider value={slot}>
+        {OWN_CARDS.includes(current.value) ? (
+          <div id={`pharmacy-panel-${current.value}`}>{current.content}</div>
+        ) : (
+          <div
+            id={`pharmacy-panel-${current.value}`}
+            className="form-card"
+            data-testid="pharmacy-page-card"
+          >
+            {current.content}
+          </div>
+        )}
+      </PageActionsProvider>
     </div>
   );
 }

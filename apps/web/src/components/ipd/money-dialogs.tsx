@@ -44,10 +44,10 @@ function MoneyDialog({
   fieldsOf,
   onClose,
   onDone,
-  size,
+  wide,
   children,
 }: Omit<Props, 'onDone'> & {
-  size?: 'small';
+  wide?: boolean;
   onDone: (made?: { id: string }) => void;
   title: string;
   submitLabel: string;
@@ -73,16 +73,16 @@ function MoneyDialog({
   }
 
   return (
-    <Modal form size={size} title={title} onClose={close}>
+    <Modal form wide={wide} title={title} onClose={close}>
       <form ref={change.fields.box} className="section-stack" noValidate onSubmit={submit}>
         {change.error ? <Alert tone="danger">{change.error}</Alert> : null}
         {children(change.fields)}
-        <div className="settings-actions">
-          <Button type="submit" disabled={change.saving} className="touch-target">
-            {change.saving ? staffCopy.ipd.admit.saving : submitLabel}
-          </Button>
+        <div className="settings-actions ipd-dialog-foot">
           <Button type="button" variant="outline" disabled={change.saving} onClick={close}>
             {staffCopy.ipd.setup.cancel}
+          </Button>
+          <Button type="submit" disabled={change.saving} className="touch-target">
+            {change.saving ? staffCopy.ipd.admit.saving : submitLabel}
           </Button>
         </div>
       </form>
@@ -133,7 +133,7 @@ export function AddChargeDialog({
 
   return (
     <MoneyDialog
-      size="small"
+      wide
       {...props}
       title={copy.addCharge}
       submitLabel={copy.addCharge}
@@ -159,6 +159,7 @@ export function AddChargeDialog({
         <>
           <InputField
             label={copy.description}
+            required
             value={description}
             maxLength={120}
             error={errors.description}
@@ -173,9 +174,10 @@ export function AddChargeDialog({
               {fill(staffCopy.ipd.orders.warnAddCharge, { name: ordered })}
             </Alert>
           ) : null}
-          <div className="form-grid">
+          <div className="ipd-pair">
             <InputField
               label={copy.quantity}
+              required
               inputMode="numeric"
               value={quantity}
               error={errors.quantity}
@@ -186,6 +188,7 @@ export function AddChargeDialog({
             />
             <InputField
               label={copy.price}
+              required
               inputMode="decimal"
               value={price}
               error={errors.price}
@@ -224,7 +227,6 @@ export function DiscountDialog({ admissionId, ...props }: Props & { admissionId:
   const [reason, setReason] = useState('');
   return (
     <MoneyDialog
-      size="small"
       {...props}
       title={copy.giveDiscount}
       submitLabel={copy.giveDiscount}
@@ -248,18 +250,22 @@ export function DiscountDialog({ admissionId, ...props }: Props & { admissionId:
     >
       {({ errors, clear }) => (
         <>
-          <InputField
-            label={copy.discountAmount}
-            inputMode="decimal"
-            value={amount}
-            error={errors.amount}
-            onChange={(e) => {
-              clear('amount');
-              setAmount(e.target.value);
-            }}
-          />
+          <div className="ipd-pair">
+            <InputField
+              label={copy.discountAmount}
+              required
+              inputMode="decimal"
+              value={amount}
+              error={errors.amount}
+              onChange={(e) => {
+                clear('amount');
+                setAmount(e.target.value);
+              }}
+            />
+          </div>
           <InputField
             label={copy.reason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}
@@ -300,6 +306,7 @@ export function ReverseDialog({
           <p className="type-label">{copy.reverseText}</p>
           <InputField
             label={copy.reason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}
@@ -321,7 +328,6 @@ export function DepositDialog({ admissionId, onClose, onDone }: Props & { admiss
   const [draft, setDraft] = useState(NO_DEPOSIT);
   return (
     <MoneyDialog
-      size="small"
       title={staffCopy.ipd.money.takeDeposit}
       submitLabel={copy.submit}
       path={`admissions/${admissionId}/deposits`}
@@ -350,13 +356,15 @@ export function DepositDialog({ admissionId, onClose, onDone }: Props & { admiss
         <>
           {failed ? <Alert tone="danger">{copy.optionsFailed}</Alert> : null}
           {options ? (
-            <DepositFields
-              options={options}
-              draft={draft}
-              onChange={setDraft}
-              errors={errors}
-              clear={clear}
-            />
+            <div className="ipd-pair-fields">
+              <DepositFields
+                options={options}
+                draft={draft}
+                onChange={setDraft}
+                errors={errors}
+                clear={clear}
+              />
+            </div>
           ) : failed ? null : (
             <p className="type-label">{staffCopy.kit.loading}</p>
           )}
@@ -379,7 +387,6 @@ export function RefundRequestDialog({
   const [reason, setReason] = useState('');
   return (
     <MoneyDialog
-      size="small"
       {...props}
       title={copy.requestRefund}
       submitLabel={copy.requestRefund}
@@ -408,18 +415,22 @@ export function RefundRequestDialog({
           <p className="type-label">
             {fill(copy.canReturn, { amount: formatPaise(refundablePaise) })}
           </p>
-          <InputField
-            label={copy.refundAmount}
-            inputMode="decimal"
-            value={amount}
-            error={errors.amount}
-            onChange={(e) => {
-              clear('amount');
-              setAmount(e.target.value);
-            }}
-          />
+          <div className="ipd-pair">
+            <InputField
+              label={copy.refundAmount}
+              required
+              inputMode="decimal"
+              value={amount}
+              error={errors.amount}
+              onChange={(e) => {
+                clear('amount');
+                setAmount(e.target.value);
+              }}
+            />
+          </div>
           <InputField
             label={copy.refundReason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}
@@ -482,7 +493,6 @@ export function RefundNowDialog({
 
   return (
     <MoneyDialog
-      size="small"
       {...props}
       title={copy.refundNow}
       submitLabel={copy.refundNowSubmit}
@@ -540,18 +550,22 @@ export function RefundNowDialog({
               {fill(copy.waitingHolds, { amount: formatPaise(waitingPaise) })}
             </p>
           ) : null}
-          <InputField
-            label={copy.refundAmount}
-            inputMode="decimal"
-            value={amount}
-            error={errors.amount}
-            onChange={(e) => {
-              clear('amount');
-              setAmount(e.target.value);
-            }}
-          />
+          <div className="ipd-pair">
+            <InputField
+              label={copy.refundAmount}
+              required
+              inputMode="decimal"
+              value={amount}
+              error={errors.amount}
+              onChange={(e) => {
+                clear('amount');
+                setAmount(e.target.value);
+              }}
+            />
+          </div>
           <InputField
             label={copy.refundReason}
+            required
             value={reason}
             maxLength={160}
             error={errors.reason}

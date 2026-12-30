@@ -1,6 +1,6 @@
 'use client';
 
-import { Printer } from 'lucide-react';
+import { FileDown, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -159,15 +159,27 @@ export function ReportActions({
 }) {
   const router = useRouter();
   const actions: MenuAction[] = [
-    { id: 'print', label: copy.menuPrint, onSelect: () => window.print() },
-    { id: 'pdf', label: copy.menuPdf, onSelect: () => window.print() },
+    {
+      id: 'print',
+      label: copy.menuPrint,
+      icon: <Printer aria-hidden="true" className="size-4" />,
+      onSelect: () => window.print(),
+    },
+    {
+      id: 'pdf',
+      label: copy.menuPdf,
+      icon: <FileDown aria-hidden="true" className="size-4" />,
+      onSelect: () => window.print(),
+    },
     {
       id: 'csv',
+      icon: <FileText aria-hidden="true" className="size-4" />,
       label: withoutPharmacy ? staffCopy.billingArea.collection.menuCsvNoPharmacy : copy.menuCsv,
       href: reportFileHref('csv', query),
     },
     {
       id: 'xlsx',
+      icon: <FileSpreadsheet aria-hidden="true" className="size-4" />,
       label: withoutPharmacy
         ? staffCopy.billingArea.collection.menuExcelNoPharmacy
         : copy.menuExcel,
@@ -186,7 +198,12 @@ export function ReportActions({
           {copy.clearFilters}
         </Button>
       ) : null}
-      <ActionMenu label={copy.printMenu} icon={<Printer aria-hidden="true" />} actions={actions} />
+      <ActionMenu
+        label={copy.printMenu}
+        icon={<Printer aria-hidden="true" />}
+        actions={actions}
+        variant="outline"
+      />
     </div>
   );
 }

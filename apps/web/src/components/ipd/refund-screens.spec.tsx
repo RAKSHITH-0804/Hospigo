@@ -7,6 +7,9 @@ import { banner, lineOf } from '@/test/form-errors';
 import type { AccountView, RefundList, WaitingRefund } from '@/lib/ipd/types';
 import { fill } from '@/lib/opd/clinical-format';
 
+/** A required field's label ends with the mark. */
+const req = (label: string) => `${label} ${staffCopy.field.requiredMark}`;
+
 const get = jest.fn();
 const send = jest.fn();
 jest.mock('@/lib/ipd/client', () => ({
@@ -284,14 +287,14 @@ describe('asking for a deposit refund', () => {
     expect(within(log).getByText(fill(money.refundIn, { mode: 'Cash' }))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: money.requestRefund }));
     const dialog = screen.getByRole('dialog');
-    const amount = screen.getByLabelText(money.refundAmount) as HTMLInputElement;
+    const amount = screen.getByLabelText(req(money.refundAmount)) as HTMLInputElement;
     expect(amount.value).toBe('300.00');
     const submit = () => within(dialog).getByRole('button', { name: money.requestRefund });
     fireEvent.change(amount, { target: { value: '301' } });
     fireEvent.click(submit());
     expect(banner(dialog)).toBeNull();
     // both bad boxes say so at once, and the first one takes the focus
-    const reason = screen.getByLabelText(money.refundReason);
+    const reason = screen.getByLabelText(req(money.refundReason));
     // the limit, with its figure, is on the box
     expect(lineOf(amount)).toBe(fill(money.aboveRefundable, { amount: formatPaise(30_000) }));
     expect(lineOf(reason)).toBe(staffCopy.ipd.fieldErrors.reason);
@@ -301,7 +304,7 @@ describe('asking for a deposit refund', () => {
     expect(banner(dialog)).toBeNull();
     expect(lineOf(amount)).toBeNull();
     expect(document.activeElement).toBe(reason);
-    fireEvent.change(screen.getByLabelText(money.refundReason), {
+    fireEvent.change(screen.getByLabelText(req(money.refundReason)), {
       target: { value: 'Going home' },
     });
     await act(async () => {

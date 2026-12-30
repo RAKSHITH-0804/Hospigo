@@ -4,7 +4,7 @@ import { PageSkeleton } from '@/components/states/skeletons';
 export default function Loading() {
   return (
     <PageSkeleton>
-      <TilesSkeleton count={4} />
+      <TilesSkeleton count={5} />
       <SideSkeleton rows={6} />
     </PageSkeleton>
   );

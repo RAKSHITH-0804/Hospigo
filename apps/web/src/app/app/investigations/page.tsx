@@ -6,6 +6,7 @@ import { ScanStatusList } from '@/components/investigations/scan-status-list';
 import { TestsToBill } from '@/components/opd/tests-to-bill';
 import { EmptyState } from '@/components/states/empty-state';
 import { Alert } from '@/components/ui/alert';
+import { PageHeader } from '@/components/ui/page-header';
 import { hasInvestigations, investigationsAccess } from '@/config/investigations';
 import { RADIOLOGY_PERMISSION as R } from '@/config/radiology-permissions';
 import { opdWebConfig } from '@/config/opd';
@@ -67,29 +68,25 @@ export default async function InvestigationsPage({
       `${API_RADIOLOGY_STATUS}?sort=date_desc`,
     );
     return (
-      <>
-        {tabs}
-        <ScanStatusList
-          initial={result.status === 'ok' ? result.data : null}
-          initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
-          canOpenReport={session.permissions?.includes(R.reportRead) === true}
-          canRaiseReportReview={session.permissions?.includes('opd.reportreview.create') === true}
-        />
-      </>
+      <ScanStatusList
+        tabs={tabs}
+        initial={result.status === 'ok' ? result.data : null}
+        initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
+        canOpenReport={session.permissions?.includes(R.reportRead) === true}
+        canRaiseReportReview={session.permissions?.includes('opd.reportreview.create') === true}
+      />
     );
   }
 
   if (tab === 'receipts') {
     const result = await fetchStaffOnServer<ReceiptsResponse>(API_INVESTIGATIONS_RECEIPTS);
     return (
-      <>
-        {tabs}
-        <ReceiptsList
-          initial={result.status === 'ok' ? result.data : null}
-          initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
-          canRefund={session.permissions?.includes('opd.refunds.request') === true}
-        />
-      </>
+      <ReceiptsList
+        tabs={tabs}
+        initial={result.status === 'ok' ? result.data : null}
+        initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
+        canRefund={session.permissions?.includes('opd.refunds.request') === true}
+      />
     );
   }
 
@@ -105,53 +102,54 @@ export default async function InvestigationsPage({
   ]);
   if (pending.status !== 'ok') {
     return (
-      <>
+      <div className="section-stack content-container-inner">
+        <PageHeader title={copy.title} description={copy.description} />
         {tabs}
         <div className="flex flex-col gap-[var(--space-2)]">
           <p className="type-label-strong">{copy.loadErrorTitle}</p>
           <Alert tone="danger">{errorMessageFor(serverErrorCode(pending))}</Alert>
         </div>
-      </>
+      </div>
     );
   }
   if (modes.status !== 'ok') {
     return (
-      <>
+      <div className="section-stack content-container-inner">
+        <PageHeader title={copy.title} description={copy.description} />
         {tabs}
         <div className="flex flex-col gap-[var(--space-2)]">
           <p className="type-label-strong">{staffCopy.opd.newVisit.paymentModesErrorTitle}</p>
           <Alert tone="danger">{errorMessageFor(serverErrorCode(modes))}</Alert>
         </div>
-      </>
+      </div>
     );
   }
   if (modes.data.items.length === 0 || !modes.data.defaultCode) {
     return (
-      <>
+      <div className="section-stack content-container-inner">
+        <PageHeader title={copy.title} description={copy.description} />
         {tabs}
         <EmptyState title={staffCopy.opd.newVisit.noPaymentModes} />
-      </>
+      </div>
     );
   }
   return (
-    <>
-      {tabs}
-      <TestsToBill
-        initial={pending.data}
-        paymentModes={{
-          items: modes.data.items,
-          defaultCode: modes.data.defaultCode,
-          maxLines: modes.data.maxLines,
-        }}
-        refreshSeconds={opdWebConfig.pendingRefreshSeconds}
-        mode={combined ? 'combined' : 'scans'}
-        wording={combined ? undefined : staffCopy.radiology.billPanel}
-        scansLocked={session.permissions?.includes(R.billsCollect) !== true}
-        canCreateScanOrder={
-          session.permissions?.includes(R.ordersCreate) === true &&
-          (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY')
-        }
-      />
-    </>
+    <TestsToBill
+      tabs={tabs}
+      initial={pending.data}
+      paymentModes={{
+        items: modes.data.items,
+        defaultCode: modes.data.defaultCode,
+        maxLines: modes.data.maxLines,
+      }}
+      refreshSeconds={opdWebConfig.pendingRefreshSeconds}
+      mode={combined ? 'combined' : 'scans'}
+      wording={combined ? undefined : staffCopy.radiology.billPanel}
+      scansLocked={session.permissions?.includes(R.billsCollect) !== true}
+      canCreateScanOrder={
+        session.permissions?.includes(R.ordersCreate) === true &&
+        (session.enabledModules ?? []).some((m) => m.code === 'RADIOLOGY')
+      }
+    />
   );
 }

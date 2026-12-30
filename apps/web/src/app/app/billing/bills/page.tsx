@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { ConsultationBillList, DepositReceiptList } from '@/components/billing/bill-lists';
 import { ReceiptsList } from '@/components/investigations/receipts-list';
 import { BillsScreen } from '@/components/pharmacy/bills-screen';
-import { buttonVariants } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { BILL_LISTS, billingAccess, billingNotice, billingTabHref } from '@/config/billing';
 import { PHARMACY_PERMISSION } from '@/config/pharmacy-permissions';
@@ -23,7 +22,6 @@ import { apiPath } from '@/lib/pharmacy/billing-api';
 import type { Paged } from '@/lib/pharmacy/billing-types';
 import type { SaleRow } from '@/lib/pharmacy/bills-types';
 import { API_INVESTIGATIONS_RECEIPTS, type ReceiptsResponse } from '@/lib/radiology/types';
-import { cn } from '@/lib/utils';
 
 const copy = staffCopy.billingArea.bills;
 
@@ -70,6 +68,7 @@ export default async function BillingBillsPage({
       const result = await fetchStaffOnServer<ReceiptsResponse>(API_INVESTIGATIONS_RECEIPTS);
       return (
         <ReceiptsList
+          panel
           initial={result.status === 'ok' ? result.data : null}
           initialErrorCode={result.status === 'ok' ? null : serverErrorCode(result)}
           canRefund={may('opd.refunds.request')}
@@ -78,8 +77,7 @@ export default async function BillingBillsPage({
     }
     const result = await fetchStaffOnServer<Paged<SaleRow>>(apiPath('sales'));
     return (
-      <div className="section-stack content-container-inner">
-        <PageHeader title={copy.lists.pharmacy!} />
+      <div className="ui-panel ui-panel-table">
         <BillsScreen
           initial={result.status === 'ok' ? result.data : null}
           mineOnly={false}
@@ -90,18 +88,15 @@ export default async function BillingBillsPage({
   }
 
   return (
-    <div className="section-stack">
+    <div className="section-stack content-container-inner">
+      <PageHeader title={copy.title} />
       {lists.length > 1 ? (
-        <nav aria-label={copy.listsLabel} className="kit-filters no-print">
+        <nav aria-label={copy.listsLabel} className="billing-tabline no-print">
           {lists.map((list) => (
             <Link
               key={list}
               href={`${billingTabHref('bills')}?list=${list}`}
               aria-current={open === list ? 'page' : undefined}
-              className={cn(
-                buttonVariants({ variant: open === list ? 'default' : 'outline' }),
-                'touch-target',
-              )}
             >
               {copy.lists[list]}
             </Link>

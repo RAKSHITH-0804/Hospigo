@@ -154,7 +154,7 @@
   position: absolute;
   inset: 0;
   border: 0;
-  background: oklch(0.2 0.04 265 / 0.45);
+  background: var(--overlay);
 }
 .kit-drawer {
   position: relative;
@@ -177,15 +177,10 @@
 }
 
 /* --------------------------------------------------------------- StatCard */
+/* the layout and sizes are in patterns.css */
 .kit-stat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-4);
   border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-panel);
   background: var(--card);
-  box-shadow: var(--shadow-panel);
   color: inherit;
   text-decoration: none;
 }
@@ -193,54 +188,22 @@ a.kit-stat:hover,
 button.kit-stat:hover {
   border-color: var(--primary);
 }
-.kit-stat-label {
-  color: var(--muted-foreground);
-  font-size: var(--font-size-small);
-}
-.kit-stat-value {
-  font-size: var(--size-stat-value);
-  font-weight: 700;
-  line-height: 1.15;
-}
+.kit-stat-label,
 .kit-stat-hint {
   color: var(--muted-foreground);
-  font-size: var(--font-size-small);
 }
 
 /* ------------------------------------------------- FilterTabs and SearchBox */
-.kit-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-}
-.kit-filter {
-  min-height: var(--size-input-height);
-  padding: 0 var(--sp-3);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  color: var(--foreground);
-  font-size: var(--font-size-body);
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
-}
-.kit-filter:hover:not(:disabled) {
-  border-color: var(--primary);
-}
-.kit-filter[aria-pressed='true'] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
-}
+/* the tabs with counts are in patterns.css */
 .kit-filter:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
-.kit-filter-count {
-  margin-left: var(--sp-2);
-  opacity: 0.8;
+/* the chosen tab has the accent of the design in both themes */
+.kit-filter[aria-pressed='true'] {
+  border-bottom-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 
 .kit-search {
@@ -439,60 +402,17 @@ button.kit-stat:hover {
   font-weight: 600;
 }
 
-/* Loading placeholders must be visible on the white card (the old muted tone almost vanished). */
+/* Loading placeholders must be visible on a card (the old muted tone almost vanished). */
 .skeleton {
-  background: var(--border);
+  background: var(--skeleton);
 }
 
 /* -------------------------------------------------------------- Shell (b) */
-.shell-workspace {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  width: 100%;
-  min-width: 0;
-  padding: var(--sp-2) var(--sp-3);
-  border: var(--border-width) solid var(--sidebar-border);
-  border-radius: var(--radius-control);
-  outline: none;
-}
-.shell-workspace:focus-visible {
-  outline: 0.125rem solid var(--sidebar-ring);
-  outline-offset: 0.125rem;
-}
-.shell-workspace .shell-brand-hospital {
-  color: var(--sidebar-accent-foreground);
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-.shell-workspace-hint {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--sidebar-muted);
-  font-size: var(--font-size-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.shell-topbar-crumbs {
-  display: none;
-  min-width: 0;
-}
-@media (width >= 64rem) {
-  .shell-topbar-crumbs {
-    display: block;
-  }
-}
 .shell-topbar-left {
-  min-width: 0;
+  /* like the right group: its buttons are never squeezed (the Back button would lose its arrow) */
+  min-width: min-content;
   flex-shrink: 1;
 }
-.shell-nav-link[aria-current='page'] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
-  box-shadow: inset 0.1875rem 0 0 var(--sidebar-ring);
-}
-
 /* A table that turns into cards on a phone: one line between cards, not a broken line on every cell. */
 @media (width < 40rem) {
   .data-table-stack tbody td,
@@ -675,114 +595,14 @@ ul.kit-facts > li {
   align-items: center;
   gap: var(--sp-2);
 }
-.auth-pulse {
-  width: min(100%, 30rem);
-  margin-bottom: var(--sp-5);
-  fill: none;
-  stroke: var(--sidebar-ring);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.9;
-}
-.auth-pulse circle {
-  stroke: var(--sidebar-border);
-  stroke-width: 1.5;
-}
 
 .auth-brand-word {
   color: var(--login-brand-foreground);
   font-size: var(--font-size-section);
   font-weight: 600;
 }
-.auth-brand-footer {
-  display: none;
-}
-@media (width >= 43.75rem) {
-  .auth-brand-footer {
-    display: block;
-  }
-}
 
-/* -------------------------------------------------------- Consult page (doctor) */
-/* The save bar stays at the bottom of the screen while the doctor writes. It sits in the page flow
-   (sticky), so it never hides a field for good; the page keeps room for it below the last field, and a
-   field that takes focus scrolls clear of it (scroll-padding). */
-.consult-page .consult-area-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  padding: var(--sp-3);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--card);
-  box-shadow: var(--shadow-overlay);
-}
-.consult-page {
-  padding-bottom: var(--consult-bar-height, var(--size-sticky-bar));
-}
-html:has(.consult-page),
-.shell-main:has(.consult-page) {
-  scroll-padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
-}
 /* ------------------------------------------- Design alignment (redesign) */
-/* Sidebar: logo with the plus mark, hospital card, small-caps labels, one active item. */
-.shell-brand-mark {
-  background: var(--brand-mark);
-  color: var(--sidebar-primary-foreground);
-  width: 2.125rem;
-  height: 2.125rem;
-  border-radius: 0.625rem;
-  font-size: 1.25rem;
-  font-weight: 500;
-}
-.shell-brand-wordmark {
-  color: var(--sidebar-primary-foreground);
-  font-size: 1.3125rem;
-  font-weight: 730;
-  letter-spacing: -0.03em;
-}
-.shell-sidebar-title {
-  padding: 1.25rem 1.125rem 0.875rem;
-  border-bottom: 0;
-}
-.shell-workspace {
-  background: var(--sidebar-card);
-  border-radius: 0.5625rem;
-}
-.shell-nav-group-label {
-  padding: 0.625rem 0.625rem 0.25rem;
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.095em;
-  color: var(--sidebar-muted);
-}
-.shell-nav-link {
-  gap: 0.625rem;
-  padding: 0.375rem 0.625rem;
-  font-weight: 500;
-  border-radius: var(--radius-control);
-}
-.shell-nav-link:hover {
-  background: var(--sidebar-hover);
-  color: var(--sidebar-primary-foreground);
-}
-.shell-nav-link[aria-current='page'] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
-  font-weight: 650;
-  box-shadow: inset 0.1875rem 0 0 var(--sidebar-active-edge);
-}
-.shell-sidebar-footer {
-  border-top-color: var(--sidebar-border);
-}
-
-/* Top bar: 64 high, white, hairline border. */
-.shell-topbar {
-  min-height: var(--size-header-height);
-  padding-block: 0;
-}
-
 /* Page header: small workspace label, title, one purpose sentence. */
 .page-eyebrow {
   margin: 0 0 0.3125rem;
@@ -821,24 +641,6 @@ h1.type-heading {
   font-weight: 730;
   letter-spacing: -0.03em;
 }
-.login-form-card {
-  border: var(--border-width) solid var(--border);
-  box-shadow: var(--shadow-panel);
-}
-.login-form-panel {
-  align-items: center;
-}
-.login-form-card h1,
-.login-form-card h2 {
-  font-size: var(--font-size-page-title);
-  font-weight: 720;
-  letter-spacing: -0.03em;
-}
-.auth-split .login-brand-copy h1 {
-  font-size: 2rem;
-  font-weight: 720;
-  letter-spacing: -0.03em;
-}
 
 /* Badges and status pills: small squared pills, 11 px (design .pill). */
 [data-slot='badge'] {
@@ -868,26 +670,6 @@ h1.type-heading {
   letter-spacing: -0.015em;
 }
 
-/* Tabs: quieter, 13 px labels. */
-.kit-tab {
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-/* Empty and placeholder states: a calm panel, 56 px icon tile. */
-.kit-state {
-  gap: 0.625rem;
-  padding: 2rem 1.5rem;
-}
-.kit-state-icon {
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 1rem;
-}
-.kit-state .type-label-strong {
-  font-size: var(--font-size-section);
-  font-weight: 700;
-}
 .coming-later-card {
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-panel);
@@ -909,31 +691,6 @@ h1.type-heading {
   border-color: var(--primary);
 }
 
-/* Pharmacy sub-items look exactly like the main menu items: icon, label, blue edge when current. */
-.shell-nav-sublink {
-  gap: 0.625rem;
-  padding: 0.375rem 0.625rem;
-  font-weight: 500;
-}
-.shell-nav-sublink:hover {
-  background: var(--sidebar-hover);
-  color: var(--sidebar-primary-foreground);
-}
-.shell-nav-sublink[aria-current='page'] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-accent-foreground);
-  font-weight: 650;
-  box-shadow: inset 0.1875rem 0 0 var(--sidebar-active-edge);
-}
-.shell-nav-sublink .count-badge {
-  margin-left: auto;
-}
-.shell-nav-link .shell-menu-icon,
-.shell-nav-sublink .shell-menu-icon {
-  flex: none;
-  opacity: 0.9;
-}
-
 /* Controls are 40 high on a desktop and 44 for touch and small screens (the scopes above set 40). */
 @media (pointer: coarse), (max-width: 48rem) {
   .form-card,
@@ -943,12 +700,6 @@ h1.type-heading {
     --size-input-height: 2.75rem;
     --size-button-height: 2.75rem;
   }
-}
-
-/* Segmented tabs and filter chips of a screen: quiet, 13 px, not big blue blocks. */
-.kit-filter {
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 
 /* Page header: label, title, one purpose sentence (14 px, muted), 20 px of air below. */
@@ -964,25 +715,6 @@ h1.type-heading {
 }
 .shell-main > * + * {
   margin-top: 0;
-}
-
-/* Metric tiles (kit StatCard): small label, big value, quiet hint. */
-.kit-stat {
-  gap: 0.125rem;
-  padding: 1rem 1.125rem;
-}
-.kit-stat-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.kit-stat-value {
-  margin-block: 0.4375rem 0.0625rem;
-  font-size: 1.8125rem;
-  font-weight: 740;
-  letter-spacing: -0.03em;
-}
-.kit-stat-hint {
-  font-size: 0.6875rem;
 }
 
 /* Home hero: no coloured banner, just the page header pattern; branch and hospital as quiet text. */
@@ -1060,13 +792,6 @@ h1.type-heading {
   min-height: 0;
   padding: 0;
   max-width: none;
-}
-
-/* Hospital card: the name may use two lines instead of being cut. */
-.shell-workspace .shell-brand-hospital {
-  white-space: normal;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
 }
 
 /* Links inside tables: blue, no underline (design "Open →" actions). */
@@ -1167,6 +892,13 @@ h1.type-heading {
   margin-inline: calc(var(--sp-4) * -1);
   width: calc(100% + var(--sp-4) * 2);
   max-width: none;
+  /* the card is the edge: only the line above the table stays, or the sides and the foot are drawn twice */
+  border-width: var(--border-width) 0 0;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  box-shadow: none;
+}
+.pd-card > .ui-table-wrap .ui-table tbody tr:last-child {
+  border-bottom: 0;
 }
 .pd-tiles-extra {
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
@@ -1181,34 +913,6 @@ h1.type-heading {
 }
 .settings-choose-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-}
-
-/* Sign-in and password pages: one bounded split card (brand panel left, form right) on a wide screen (design 89-94). */
-.login-hint {
-  margin-top: calc(var(--sp-2) * -1);
-  margin-bottom: var(--sp-3);
-}
-@media (width >= 43.75rem) {
-  .auth-split {
-    width: min(100% - 2 * var(--sp-5), 72rem);
-    min-height: 34rem;
-    margin: var(--sp-6) auto;
-    border: var(--border-width) solid var(--border);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
-    overflow: hidden;
-    grid-template-columns: 1fr 1fr;
-  }
-  .auth-split .login-form-panel {
-    background: var(--card);
-  }
-  .auth-split .login-form-card {
-    border: 0;
-    box-shadow: none;
-    padding: 0;
-    background: transparent;
-    max-width: 26rem;
-  }
 }
 
 /* HQ forms (design 79): a bordered card with a title bar, a body grid and a footer action bar. */
@@ -1333,7 +1037,7 @@ h1.type-heading {
 .ui-btn-default:focus,
 .ui-btn-default:focus-visible,
 .ui-btn-default:active {
-  color: var(--primary-foreground);
+  color: var(--on-solid);
 }
 .ui-btn-outline,
 .ui-btn-outline:visited,
@@ -1371,7 +1075,7 @@ h1.type-heading {
 .ui-btn-success:focus,
 .ui-btn-success:focus-visible,
 .ui-btn-success:active {
-  color: var(--primary-foreground);
+  color: var(--on-solid);
 }
 .ui-btn-danger,
 .ui-btn-danger:visited,
@@ -1393,76 +1097,6 @@ h1.type-heading {
   text-decoration: underline;
 }
 
-/* Consult page: each card is as tall as its content (no stretched empty space), and the page keeps room under the last
-   field for the sticky action bar. */
-.consult-page .consult-grid {
-  align-items: start;
-}
-.consult-page {
-  padding-bottom: calc(var(--consult-bar-height, var(--size-sticky-bar)) + var(--sp-5));
-}
-.consult-page .consult-area-actions:not(:has(button, a, [role='status'])) {
-  display: none;
-}
-.consult-page .consult-area-vitals {
-  height: fit-content;
-  min-height: 0;
-  align-self: start;
-}
-
-/* Register patient: one full-width card, 12 columns on a wide screen, 6 on a medium one, 1 on a phone. */
-.patient-form-grid {
-  gap: var(--sp-3) var(--sp-4);
-}
-@media (width >= 40rem) {
-  .patient-form-cell[data-span='5'],
-  .patient-form-cell[data-span='6'],
-  .patient-form-cell[data-span='9'] {
-    grid-column: span 6;
-  }
-}
-@media (width >= 64rem) {
-  .patient-form-cell[data-span='5'] {
-    grid-column: span 5;
-  }
-  .patient-form-cell[data-span='6'] {
-    grid-column: span 6;
-  }
-  .patient-form-cell[data-span='9'] {
-    grid-column: span 9;
-  }
-}
-.patient-form-section {
-  gap: var(--sp-3);
-}
-/* The UHID the next new patient will get, top right of the header. */
-.next-uhid-box {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-4);
-  border: var(--border-width) solid var(--tone-blue-fg);
-  border-radius: var(--radius-card);
-  background: var(--tone-blue-bg);
-  color: var(--tone-blue-fg);
-}
-.next-uhid-label {
-  margin: 0;
-  font-size: var(--font-size-small);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.next-uhid-note {
-  margin: 0;
-  font-size: var(--font-size-small);
-  color: var(--muted-foreground);
-}
-.next-uhid-value {
-  font-size: var(--font-size-section);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
 /* Already registered? A strip across the top of the form once the phone number matches. */
 .patient-match-strip {
   display: flex;
@@ -1619,7 +1253,7 @@ h1.type-heading {
   height: var(--size-touch);
   border-radius: 50%;
   background: var(--tone-green-solid);
-  color: white;
+  color: var(--on-solid);
 }
 .after-cash-token-row {
   align-items: center;
@@ -1695,149 +1329,6 @@ h1.type-heading {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2);
-}
-
-/* Patient page: the avatar and the Overview cards (3 columns wide, 2 medium, 1 narrow). */
-.patient-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 50%;
-  background: var(--tone-blue-bg);
-  color: var(--tone-blue-fg);
-  font-size: var(--font-size-section);
-  font-weight: 700;
-}
-.overview-grid {
-  display: grid;
-  gap: var(--sp-4);
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-}
-@media (width >= 40rem) {
-  .overview-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .overview-card-wide {
-    grid-column: span 2;
-  }
-}
-@media (width >= 64rem) {
-  .overview-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.overview-card {
-  min-width: 0;
-  padding: var(--space-card-padding);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--card);
-}
-.overview-card-title {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--font-size-section);
-  font-weight: 700;
-}
-.overview-facts {
-  display: grid;
-  gap: var(--sp-3) var(--sp-5);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  margin: 0;
-}
-.overview-fact dt {
-  font-size: var(--font-size-small);
-  color: var(--muted-foreground);
-}
-.overview-fact dd {
-  margin: var(--sp-1) 0 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.overview-note-green {
-  margin: var(--sp-3) 0 0;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--radius-control);
-  background: var(--tone-green-bg);
-  color: var(--tone-green-fg);
-  font-size: var(--font-size-label);
-}
-.overview-line {
-  margin: var(--sp-2) 0 0;
-  font-size: var(--font-size-label);
-}
-.overview-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.overview-list-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  padding: var(--sp-2) 0;
-  border-top: var(--border-width) solid var(--border);
-}
-.overview-sub {
-  display: block;
-  font-size: var(--font-size-small);
-  color: var(--muted-foreground);
-}
-.overview-total {
-  font-size: var(--font-size-section);
-}
-.overview-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.overview-table th,
-.overview-table td {
-  padding: var(--sp-2) var(--sp-3);
-  border-bottom: var(--border-width) solid var(--border);
-  text-align: start;
-}
-.overview-table th {
-  background: var(--muted);
-  font-size: var(--font-size-small);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-.overview-table .overview-num {
-  text-align: end;
-}
-/* on a phone the five columns of Recent visits fit the card */
-@media (width < 40rem) {
-  .overview-table th,
-  .overview-table td {
-    padding-inline: var(--sp-1);
-  }
-  .overview-table th {
-    letter-spacing: normal;
-  }
-}
-.record-view-all {
-  margin-top: var(--sp-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font-size: var(--font-size-label);
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
-.record-view-all:hover {
-  text-decoration: underline;
-}
-.record-view-all:focus-visible {
-  outline: var(--border-width) solid var(--ring);
-  outline-offset: var(--sp-1);
 }
 
 /* HQ section box: heading and its one-line description sit close, the divider is the head's bottom border. */
@@ -1949,23 +1440,22 @@ h1.type-heading {
     flex: 1 1 8rem;
     justify-content: center;
   }
-  .page-header-actions > .next-uhid-box {
-    flex: 1 1 100%;
-  }
-  .next-uhid-box {
-    min-width: 0;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
 }
 
-/* Top bar: the left and right groups share the row instead of pushing through each other. */
+/* Top bar: the left and right groups share the row instead of pushing through each other. The right group never
+   goes under its own content (a long hospital name would squeeze the account button off the screen). */
 .shell-topbar-right {
-  min-width: 0;
+  min-width: min-content;
   flex-shrink: 1;
 }
 .shell-topbar-right > * {
   min-width: 0;
+}
+/* While the account shows no name, these are three buttons: the search box gives way, not them. */
+@media (width < 64rem) {
+  .shell-topbar-right {
+    flex-shrink: 0;
+  }
 }
 .shell-branch-switcher,
 .shell-branch-chip {
@@ -2002,7 +1492,7 @@ h1.type-heading {
     display: flex;
     align-items: center;
   }
-  .shell-topbar-crumbs a {
+  .shell-crumbs a {
     display: inline-flex;
     min-height: var(--size-touch);
     align-items: center;
@@ -2015,72 +1505,10 @@ h1.type-heading {
   }
 }
 
-/* Register / Edit patient: one grid. 1 column on a phone, 2 from 40rem, 4 from 64rem; every field one cell wide,
-   long fields (address lines) a whole row, the relative's name two cells. Spans in the settings only choose which. */
-.patient-form-grid {
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-@media (width >= 40rem) {
-  .patient-form-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (width >= 64rem) {
-  .patient-form-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.patient-form-grid > .patient-form-cell[data-span] {
-  grid-column: span 1;
-}
-.patient-form-grid > .patient-form-cell:is([data-span='6'], [data-span='9']) {
-  grid-column: 1 / -1;
-}
-@media (width >= 40rem) {
-  .patient-form-grid > .patient-form-cell[data-span='5'] {
-    grid-column: 1 / -1;
-  }
-}
-@media (width >= 64rem) {
-  .patient-form-grid > .patient-form-cell[data-span='5'] {
-    grid-column: span 2;
-  }
-}
 /* the hint under a field takes one reserved line, so a hint never makes its row taller than the next row expects */
 .patient-form-cell .field-hint {
   min-height: 1lh;
   text-wrap: balance;
-}
-/* the crumbs of the top bar stay on one line (the last one is cut with dots when there is no room) */
-.shell-topbar-crumbs {
-  overflow: hidden;
-}
-.shell-topbar-crumbs .kit-breadcrumb ol {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-.shell-topbar-crumbs .kit-breadcrumb li {
-  white-space: nowrap;
-}
-.shell-topbar-crumbs .kit-breadcrumb li:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* a smaller laptop: the open sidebar already names the hospital, so its crumb makes way for the page's own name */
-@media (width < 80rem) {
-  body:not(:has(.shell-sidebar-title.is-collapsed))
-    .shell-topbar-crumbs
-    .kit-breadcrumb
-    li:first-child:nth-last-child(n + 3),
-  body:not(:has(.shell-sidebar-title.is-collapsed))
-    .shell-topbar-crumbs
-    .kit-breadcrumb
-    li:first-child:nth-last-child(n + 3)
-    + li::before {
-    display: none;
-  }
 }
 /* a link that stands alone (a name in a table row, a row action) is a 40 px target on a tablet and a phone */
 @media (width <= 48rem), (pointer: coarse) {
@@ -2117,6 +1545,47 @@ fieldset {
 input[type='file'] {
   max-width: 100%;
 }
+/* every visible native file chooser: one full-width box with a styled choose-file button (the hidden ones are left alone) */
+input[type='file']:not([hidden], .sr-only, .file-field-input, .upload-file-input) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 3.2rem;
+  padding: var(--sp-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+input[type='file'][aria-invalid='true'] {
+  border-color: var(--destructive);
+}
+input[type='file']::file-selector-button {
+  min-height: 2rem;
+  margin-inline-end: var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
+  border: var(--border-width) solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-tint);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+input[type='file']:disabled,
+input[type='file']:disabled::file-selector-button {
+  cursor: not-allowed;
+}
+@media (width <= 48rem), (pointer: coarse) {
+  input[type='file']::file-selector-button {
+    min-height: var(--size-touch);
+  }
+}
 label.field-label {
   min-width: 0;
   max-width: 100%;
@@ -2132,13 +1601,6 @@ label.field-label {
   .kit-card-grid:has(> a > .kit-stat) {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
     gap: var(--sp-2);
-  }
-  .kit-stat {
-    padding: var(--sp-3);
-  }
-  .kit-stat-value {
-    font-size: 1.5rem;
-    overflow-wrap: anywhere;
   }
 }
 /* the menu drawer has its own visible close button (top right of the panel) */
@@ -2179,21 +1641,6 @@ label.field-label {
     overflow-y: auto;
   }
 }
-/* a table wider than the screen scrolls inside its own box and keeps its first column in view */
-@media (width < 48rem) {
-  :is(.ui-table-wrap, .overflow-x-auto)
-    > table:not(.data-table-stack, .data-table-fields-table)
-    :is(th, td):first-child {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--card);
-    box-shadow: 0.0625rem 0 0 var(--border);
-  }
-  :is(.ui-table-wrap, .overflow-x-auto) > table:not(.data-table-stack) thead th:first-child {
-    background: var(--table-header, var(--card));
-  }
-}
 /* A table of short facts (Vitals fields). The box decides, not the screen: a tablet beside the Settings menu has a narrow box too.
    Wide box: the normal table. Narrow box: a card per row, the facts in an aligned grid (four across), the buttons on their own line.
    On a phone (screen under 40rem): one fact under another, each with its heading, so unit, type and range are in even places. */
@@ -2212,6 +1659,18 @@ label.field-label {
     block-size: 0.0625rem;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+  /* the cells of a hidden header must not keep their own width: they would reach past the screen */
+  .data-table-fields-table thead th {
+    display: block;
+    position: absolute;
+    inline-size: 0.0625rem;
+    block-size: 0.0625rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+    clip-path: inset(50%);
   }
   .data-table-fields-table tbody tr {
     display: grid;
@@ -2294,7 +1753,7 @@ label.field-label {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   }
   .shell-main .kit-stat .kit-stat-value {
-    font-size: clamp(1.125rem, 5vw, 1.5rem);
+    font-size: clamp(1.125rem, 5vw, 1.40625rem);
     overflow-wrap: normal;
     white-space: nowrap;
   }
@@ -2330,13 +1789,6 @@ label.field-label {
   :is(.stat-grid, .kit-card-grid):is(:has(> .kit-stat), :has(> a > .kit-stat))
     > :nth-child(5):last-child {
     grid-column: 1 / -1;
-  }
-}
-/* on a tablet the branch panel opens towards the left of its button (the button sits near the right edge) */
-@media (40rem <= width < 64rem) {
-  .shell-branch-switcher-panel {
-    right: 0;
-    left: auto;
   }
 }
 /* vitals: two cards to a row on a phone */
@@ -2375,7 +1827,8 @@ label.field-label {
 }
 /* an action menu (Print, ...) opens as a sheet at the bottom of a phone screen, so it is always inside it */
 @media (width < 40rem) {
-  .action-menu-popup {
+  /* two classes: the base rule of globals.css comes later and would win */
+  .action-menu .action-menu-popup {
     position: fixed;
     inset-inline: var(--space-page-x);
     bottom: var(--space-page-x);
@@ -2400,4 +1853,483 @@ label.field-label {
   .print-menu-item {
     min-height: var(--size-touch);
   }
+}
+
+/* The light and dark switch: in the top bar, on the sign-in pages and on the public frame. */
+.theme-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-button-height);
+  min-height: var(--size-button-height);
+  border: var(--border-width) solid var(--button-border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.theme-toggle-icon {
+  width: var(--size-icon-menu);
+  height: var(--size-icon-menu);
+}
+.public-frame-bar > .theme-toggle {
+  margin-inline-start: auto;
+  border-color: var(--sidebar-border);
+  background: transparent;
+  color: var(--sidebar-foreground);
+}
+
+/* ===================================================== Design v1: the shell */
+/* while the sidebar lists a section's pages, the same links are not repeated as tabs on the page */
+@media (width >= 64rem) {
+  .shell-root:has(> .shell-sidebar [data-nav-children] [aria-current='page']) .module-tabs {
+    display: none;
+  }
+  .shell-root:has(> .shell-sidebar [data-nav-children] [aria-current='page'])
+    .settings-layout:not(.settings-layout-single) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell-root:has(> .shell-sidebar [data-nav-children] [aria-current='page'])
+    .settings-layout:not(.settings-layout-single)
+    > .settings-nav {
+    display: none;
+  }
+}
+
+/* Top bar: back, the hospital and branch, the search, then theme, notifications and the account. */
+.shell-context {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.shell-context-icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--muted-foreground);
+}
+.shell-context-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.3;
+}
+.shell-context-hospital {
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.shell-context-hint {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.shell-context .shell-branch-chip,
+.shell-context .shell-branch-switcher-trigger {
+  padding-inline: 0;
+  font-size: var(--font-size-label);
+}
+.shell-context .shell-branch-switcher-trigger {
+  min-height: 1.75rem;
+}
+@media (pointer: coarse), (width <= 48rem) {
+  .shell-context .shell-branch-switcher-trigger {
+    min-height: var(--size-touch);
+  }
+}
+/* a long branch name wraps at every width, on the button and in its list, and is never cut off */
+.shell-context .shell-branch-chip,
+.shell-context .shell-branch-switcher-trigger {
+  max-width: 100%;
+}
+.shell-context .shell-branch-chip-text,
+.shell-context .shell-branch-switcher-item-name {
+  overflow-wrap: anywhere;
+  text-align: start;
+  white-space: normal;
+}
+.shell-topbar-search {
+  min-width: 0;
+  max-width: 33rem;
+  flex: 1 1 16rem;
+}
+
+/* Universal search: a box in the top bar with its results under it; a button and a full panel on narrow screens. */
+.gsearch {
+  position: relative;
+}
+.gsearch-trigger {
+  display: none;
+}
+.gsearch-field {
+  display: flex;
+  min-height: var(--size-input-height);
+  align-items: center;
+  gap: var(--sp-2);
+  padding-inline: var(--sp-2);
+  border: 0.0625rem solid var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--surface-tint);
+}
+.gsearch-field:focus-within {
+  border-color: var(--ring);
+  outline: 0.125rem solid var(--ring);
+  background: var(--card);
+}
+.gsearch-input {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font-size: var(--font-size-input);
+  text-overflow: ellipsis;
+}
+.gsearch-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.gsearch-icon {
+  flex: none;
+  width: var(--size-icon-menu);
+  height: var(--size-icon-menu);
+}
+.gsearch-kbd {
+  flex: none;
+  padding-inline: var(--sp-1);
+  border: 0.0625rem solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+}
+.gsearch-close {
+  display: none;
+}
+.gsearch-results {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--sp-1));
+  z-index: 40;
+  max-height: min(65dvh, 34rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-2);
+  border: 0.0625rem solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-overlay);
+  overflow-wrap: anywhere;
+}
+.gsearch-status,
+.gsearch-failures {
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+.gsearch-failures {
+  color: var(--danger-fg);
+}
+.gsearch-retry {
+  text-decoration: underline;
+}
+.gsearch-group + .gsearch-group {
+  margin-top: var(--sp-1);
+  border-top: 0.0625rem solid var(--border);
+}
+.gsearch-title {
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+  font-weight: 650;
+}
+.gsearch-option {
+  display: flex;
+  min-height: var(--size-touch);
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.gsearch-option[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.gsearch-option-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.gsearch-option-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.gsearch-option-title {
+  font-weight: 600;
+}
+.gsearch-option-detail {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-small);
+}
+@media (width < 48rem) {
+  /* the hospital and branch take a line of their own under the buttons; the search is a button among them */
+  .shell-topbar {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: var(--sp-1);
+  }
+  .shell-context {
+    position: relative;
+    order: 4;
+    flex-basis: 100%;
+  }
+  /* one line: the hospital beside the branch, each taking a line of its own only when a name is long */
+  .shell-context-text {
+    flex: 1 1 auto;
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--sp-3);
+  }
+  .shell-context-icon {
+    display: none;
+  }
+  .shell-context-hospital {
+    font-size: var(--font-size-label);
+  }
+  .shell-topbar-right {
+    margin-inline-start: auto;
+  }
+  .shell-topbar-search {
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .shell-topbar-search ~ .shell-topbar-right {
+    margin-inline-start: 0;
+  }
+  .gsearch-trigger {
+    display: inline-flex;
+    min-width: var(--size-touch);
+    min-height: var(--size-touch);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-control);
+  }
+  .gsearch-panel {
+    display: none;
+  }
+  .gsearch[data-open='true'] .gsearch-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+    background: var(--popover);
+    color: var(--popover-foreground);
+  }
+  .gsearch-kbd {
+    display: none;
+  }
+  .gsearch-close {
+    display: inline-flex;
+    min-width: var(--size-touch);
+    align-items: center;
+    justify-content: center;
+  }
+  .gsearch-results {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    flex: 1 1 auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  /* the branch list opens under its button, from the start of the line so it stays on the screen */
+  .shell-context .shell-branch-switcher {
+    position: static;
+  }
+  .shell-context .shell-branch-switcher-panel {
+    top: auto;
+  }
+}
+.shell-user-menu-panel {
+  width: min(17.5rem, calc(100vw - 2 * var(--space-page-x)));
+}
+@media (width < 40rem) {
+  .shell-user-menu-panel {
+    width: auto;
+  }
+}
+.shell-user-menu-row dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ===================================================== Design v1: page header */
+/* The breadcrumb line above the page; a page with a breadcrumb of its own keeps just that one. */
+.shell-crumbs {
+  margin-block-end: var(--sp-2);
+}
+.shell-main:has(.page-header .kit-breadcrumb) > .shell-crumbs {
+  display: none;
+}
+/* the breadcrumb says where the person is, so the small workspace label is not repeated */
+.shell-main .page-header .page-eyebrow {
+  display: none;
+}
+.page-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-card);
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+}
+.page-icon .shell-nav-icon {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+.page-icon .shell-nav-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.page-header h1 {
+  min-width: 0;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+@media (width < 40rem) {
+  .page-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .page-icon .shell-nav-icon {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+}
+
+/* Phones: the breadcrumb takes its own line, so the page icon sits beside the title. */
+@media (width < 40rem) {
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--sp-3);
+  }
+  .page-header:has(> .page-icon) > div:has(> div > .kit-breadcrumb) {
+    display: contents;
+  }
+  .page-header:has(> .page-icon) > div > div:has(> .kit-breadcrumb) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > .page-icon {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > div > div:has(> h1) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > div > .page-header-text {
+    grid-column: 1 / -1;
+  }
+  .page-header:has(> .page-icon):has(.kit-breadcrumb) > .page-header-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ===================================================== Design v1: shared primitives */
+/* a long status may wrap inside a narrow cell */
+[data-slot='badge'] {
+  white-space: normal;
+}
+/* nothing to show, failed, not allowed: a calm dashed block */
+.kit-state {
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--radius-card);
+}
+.kit-state[data-tone='danger'] {
+  border-color: color-mix(in oklch, var(--danger-fg) 45%, var(--border));
+}
+.kit-pager-button {
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.kit-pager-button:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.kit-pager-button:disabled {
+  cursor: not-allowed;
+}
+
+/* Dialogs: the title and the footer stay, the body scrolls; everything fits a 320 wide screen. */
+.modal-panel {
+  min-width: 0;
+}
+.modal-head h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modal-head > button {
+  flex: none;
+}
+.modal-body {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.modal-foot {
+  flex: none;
+}
+.modal-foot > * {
+  min-width: 0;
+}
+
+/* Number tiles: balanced rows, and a money amount is never split (it shrinks with its tile). */
+:is(.stat-grid, .kit-card-grid) .kit-stat {
+  min-width: 0;
+  container-type: inline-size;
+}
+:is(.stat-grid, .kit-card-grid) .kit-stat .kit-stat-value {
+  overflow-wrap: normal;
+  white-space: nowrap;
+  font-size: clamp(1rem, 13cqi, 1.40625rem);
+}
+@media (40rem <= width < 80rem) {
+  :is(.stat-grid, .kit-card-grid):has(> .kit-stat:nth-child(6):last-child),
+  :is(.stat-grid, .kit-card-grid):has(> a:nth-child(6):last-child > .kit-stat) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* a tile whose value is a sentence wraps as words */
+:is(.stat-grid, .kit-card-grid) .kit-stat.kit-stat-note .kit-stat-value {
+  white-space: normal;
+  font-size: var(--font-size-body);
+  font-weight: 500;
+}
+
+/* small icon buttons (move, remove) stay side by side on a phone */
+.settings-actions.settings-actions-icons {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.settings-actions.settings-actions-icons > button {
+  flex: none;
+  width: var(--size-touch);
+  min-width: var(--size-touch);
 }
