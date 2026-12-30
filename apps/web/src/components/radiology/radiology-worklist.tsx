@@ -32,12 +32,12 @@ import { fill } from '@/lib/opd/clinical-format';
 import { errorMessageFor } from '@/lib/patients/client';
 import {
   completeStudy,
-  listConsumables,
   listStudies,
   loadStudy,
   recordConsent,
   startStudy,
 } from '@/lib/radiology/client';
+import { listAllActiveConsumables } from '@/lib/radiology/all-consumables';
 import { radiologyErrorMessage } from '@/lib/radiology/errors';
 import type {
   ConsumableRow,
@@ -364,12 +364,12 @@ function ScanDialog({
   useEffect(() => {
     let live = true;
     if (working) {
-      void listConsumables({ q: '', kind: '', lowOnly: false, page: 1 }).then((result) => {
+      void listAllActiveConsumables().then((result) => {
         if (!live) {
           return;
         }
         if (result.ok) {
-          setItems(result.data.items.filter((i) => i.active));
+          setItems(result.data);
         } else {
           setItemsFailed(true);
         }

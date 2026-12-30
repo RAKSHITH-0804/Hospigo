@@ -70,12 +70,16 @@ export function listConsumables(query: {
   kind: string;
   lowOnly: boolean;
   page: number;
+  activeOnly?: boolean;
+  pageSize?: number;
 }): Promise<PatientsApiResult<ConsumablesResponse>> {
   const params = new URLSearchParams();
   if (query.q) params.set('q', query.q);
   if (query.kind) params.set('kind', query.kind);
   if (query.lowOnly) params.set('low', 'true');
   if (query.page > 1) params.set('page', String(query.page));
+  if (query.activeOnly) params.set('active', 'true');
+  if (query.pageSize) params.set('pageSize', String(query.pageSize));
   const text = params.toString();
   return patientsApi<ConsumablesResponse>(
     `${RADIOLOGY_ROUTES.consumables}${text ? `?${text}` : ''}`,
